@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus_ex\\src")
+sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus_\\src")
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
@@ -42,14 +42,3 @@ class CytomatPlus(Cytomat):
             self.wait_until_not_busy(timeout, poll_interval)
         status = self.overview_status
         return status
-            
-
-
-#cy = CytomatPlus("COM17",9)
-#print(cy.overview_status.busy)
-#cy.execute(cy.plate_handler.run_turn_in_absolute_steps(0),5)
-#cy.plate_handler.initialize()
-#cy.execute(cy.plate_handler.move_plate_from_handler_to_slot(9))
-#cy.execute(cy.plate_handler.leave_lid_at_holder(),10)
-#cy.plate_handler.move_handler_above_slot_height(9)
-#cy.execute(cy.plate_handler.test(), 5)
