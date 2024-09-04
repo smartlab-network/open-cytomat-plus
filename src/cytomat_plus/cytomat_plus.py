@@ -1,11 +1,12 @@
 import sys
-sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus_\\src")
+sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
-from cytomat_plus.plate_handler_plus import PlateHandlerPlus
+from plate_handler_plus import PlateHandlerPlus
 from typing import Optional
 from typing import Union
+from ws_barcode_scanner import BarcodeScanner
 import time
 
 
@@ -17,7 +18,7 @@ class CytomatPlus(Cytomat):
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
-        
+        #self.scanner = BarcodeScanner("COM3")
     def test(self):
         pass
     
@@ -42,3 +43,7 @@ class CytomatPlus(Cytomat):
             self.wait_until_not_busy(timeout, poll_interval)
         status = self.overview_status
         return status
+    
+    def read_barcode(self):
+        self.scanner.query_for_codes()
+    
