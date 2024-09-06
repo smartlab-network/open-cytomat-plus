@@ -1,6 +1,8 @@
 from ast import Raise
 import sys
 import time
+from tkinter import COMMAND
+from token import COMMA
 from turtle import delay
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.plate_handler import PlateHandler
@@ -96,6 +98,16 @@ class PlateHandlerPlus(PlateHandler):
     def test(self) -> list[OverviewStatus]:
         command_list: list[OverviewStatus]
         command_list = [
-                        self.open_transfer_door,
-                        self.close_transfer_door]
+            lambda: self.open_transfer_door,
+            lambda: self.close_transfer_door]
+        return command_list
+    
+    def test2(self, slot: int)-> list[OverviewStatus]:
+        print(slot)
+        command_list: list[OverviewStatus]
+        
+        command_list = [
+            lambda: self.rotate_handler_to_slot(slot),
+            lambda: self.move_handler_below_slot_height(slot)]
+        
         return command_list
