@@ -98,8 +98,8 @@ class PlateHandlerPlus(PlateHandler):
     def test(self) -> list[OverviewStatus]:
         command_list: list[OverviewStatus]
         command_list = [
-            lambda: self.open_transfer_door,
-            lambda: self.close_transfer_door]
+            lambda: self.open_transfer_door(),
+            lambda: self.close_transfer_door()]
         return command_list
     
     def test2(self, slot: int)-> list[OverviewStatus]:

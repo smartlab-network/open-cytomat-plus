@@ -46,10 +46,6 @@ class CytomatPlus(Cytomat):
     
     def read_barcode(self):
         self.scanner.query_for_codes()
-        
-    def command_3(self,slot):
-        print(slot)
-        sig = signature(self.execute_command)
-        print(str(sig))
+
     
 
