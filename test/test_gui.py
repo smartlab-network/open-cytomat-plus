@@ -9,4 +9,5 @@ from cytomat_plus.cytomat_gui_v2 import GUI
 
 gui = GUI()
 gui.create_overview()
-gui.root.mainloop()
+root = gui.get_root()
+root.mainloop()

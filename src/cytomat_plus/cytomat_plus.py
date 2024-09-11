@@ -9,6 +9,7 @@ from .plate_handler_plus import PlateHandlerPlus
 from typing import Optional
 from typing import Union
 from ws_barcode_scanner import BarcodeScanner
+#from .cytomat_gui_v2 import GUI
 import time
 
 
@@ -32,15 +33,21 @@ class CytomatPlus(Cytomat):
             time.sleep(poll_intervall)
             status = self.overview_status
                                     
-    def execute(self,command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 10, poll_interval: float = 0.5)-> OverviewStatus:
+    def execute(self,command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 10, poll_interval: float = 0.5, gui= None)-> OverviewStatus:
         if not isinstance(command_list, list):
             command_list = [command_list]
-        
-        for command in command_list:
+            
+        for idx, command in enumerate(command_list):
+            gui.check_if_interrupted()
+
+            time.sleep(0.5)
             self.wait_until_not_busy(timeout, poll_interval)
-            #time.sleep(5)
+            gui.update_status_label(command.__name)
             command()
             self.wait_until_not_busy(timeout, poll_interval)
+            percent_done = (idx+1)/len(command_list)
+            gui.update_progressbar(percent_done)
+
         status = self.overview_status
         return status
     
