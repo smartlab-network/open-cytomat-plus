@@ -1,28 +1,22 @@
-from ctypes import resize
-from doctest import FAIL_FAST
-from logging import root
-from msilib.schema import SelfReg
-from shelve import DbfilenameShelf
-from sqlite3 import dbapi2
 import sys 
 import sqlite3
-import threading
+import threading 
 import time
 from tkinter import *
-from tkinter.tix import COLUMN
 from tkinter.ttk import Progressbar
-from token import PERCENT
+from queue import Empty, Queue
 from turtle import width
-from typing import Self
+from webbrowser import get
 
 import cytomat
+from cytomat import status
 #from ws_barcode_scanner import BarcodeScanner
 
 #sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 
 from .cytomat_plus import CytomatPlus
-from cytomat import parameters
+from cytomat import  parameters
 
 class DB():
     def __init__(self):
@@ -53,29 +47,32 @@ class DB():
 class GUI():
     __DB : DB
     __root: Tk
+    __cytomat: CytomatPlus
+    status_queue: Queue
     def __init__(self):
         self.__root = Tk()
         self.__root.title = ("Cytomat Gui")
         #self.root.geometry("1920x1080")
         self.__root.geometry("920x640")
         self.__DB = DB();
+        self.__cytomat = CytomatPlus(parameters.COM_port)
         self.nr_cmd = 3
         self.scale_factor_x = 8
         self.obj_list_rows: list[GUI_row] = []
         self.__interrupted: bool = False
+        self.status_queue: Queue = self.__cytomat.get_status_queue()
+        self.executing = False
+        self.__mutex = self.get_mutex()
 
     def get_root(self):
         return self.__root
-
-
-
 
     def create_overview(self):
         self.set_dynamic_window_settings()
         self.create_headers()
 
         for row_idx in range(len(DB().data_db)):
-            row = GUI_row(row_idx, root=self.__root, gui = self, DB=self.__DB)
+            row = GUI_row(row_idx, root=self.__root, gui = self, DB=self.__DB, cytomat=self.__cytomat)
             self.obj_list_rows.append(row)
 
         self.create_progressbar()
@@ -107,36 +104,78 @@ class GUI():
         self.__header_4.grid(column=3, row=0, pady = 20, sticky = 'nsew', columnspan= 3, ipadx = len("commands"))
 
 
-        
+    def get_mutex(self):
+        return self.__cytomat.get_mutex()
+
+    def clear_queue(self):
+        if not self.status_queue.empty():
+                item = self.status_queue.get_nowait()
+
+    
+    def check_status_queue(self):
+        if self.__interrupted is True:
+            self.clear_queue()
+            self.update_queue({"interrupted": True})
+            return None
+
+        if self.status_queue.empty() is False:
+            with self.__mutex:
+                status = self.status_queue.get_nowait()
+
+                if status == None:
+                    self.update_progressbar(100)
+                    time.sleep(0.5)
+                    self.update_status_label("Done")
+
+                    self.__root.after(1500, self.update_progressbar, args = (0, ))
+                    self.__root.after(1500, self.update_status_label, args = ("", ))
+                    return None
+
+                elif status.get("updated") is False:
+                    self.update_queue(status)
+                
+
+                elif status.get("updated") is True:
+                    current_idx = status.get("current_idx")
+                    total = status.get("total")
+                    current_cmd = status.get("current_cmd")
+                    self.update_status_label(current_cmd)
+                    print(current_idx/total)
+                    self.update_progressbar((current_idx/total) * 100)
+                    self.update_queue({"interrupted": False, "updated": False})
+
+
+        self.__root.update()
+        time.sleep(0.5)
+        self.check_status_queue()
+
 
     def create_progressbar(self):
-        self.__progressbar = Progressbar()
-        self.__progressbar.grid(row = len(DB().data_db )+ 1, column=1, columnspan=2, ipadx = 200, pady = 40, sticky = 'n')
+        self.__progressbar = Progressbar(maximum=100)
+        self.__progressbar.grid(row = len(DB().data_db )+ 1, column=1, columnspan=2, pady = 40, sticky = 'n', ipadx = 200)
 
     def create_status_label(self):
         self.__status_label = Label(text = "status")
         self.__status_label.grid(row = len(DB().data_db)+ 1, column=1, columnspan=2, ipadx = 200, pady = 70, sticky = 'n')
 
     def create_interrupt_btn(self):
-        self.__interrupt_btn = Button(text="Interrupt", bg = 'red', command = self.interrupt)
+        self.__interrupt_btn = Button(text="Interrupt", bg = 'red', command = self.interrupt_btn)
         self.__interrupt_btn.grid(row = len(DB().data_db )+ 1, column = 4, ipadx = 100, ipady = 50, pady = 20)
 
-    def interrupt(self):
+    def interrupt_btn(self):
         self.__interrupted = True
 
     def update_progressbar(self, percent: float):
-        self.__progressbar.step(percent)
-        self.__root.update()
+        self.__progressbar["value"] = percent
+        self.__root.update_idletasks()
     
     def update_status_label(self, text: str):
-        self.__status_label.config(f"currentliy running: {text}")
+        self.__status_label.config(text = text)
         self.__root.update()
 
-    def check_if_interrupted(self):
-        if self.__interrupted:
-            print("The Cytomat has been interrupted")
-            exit()
-
+    def update_queue(self, *args):
+        for arg in args:
+            self.status_queue.put(arg)
 
             
     def busy(self, busy: bool):
@@ -145,8 +184,6 @@ class GUI():
 
     
 class GUI_row():
-    
-    cytomat = CytomatPlus(parameters.COM_port)
     __busy = True
     __label_slot : Label
     __label_role : Label
@@ -158,9 +195,9 @@ class GUI_row():
     row_idx      : int
     #db_row: DB_row
 
-    def __init__(self, row_idx, root, gui, DB):
-        self.__root: Tk= root
-        self.cy= GUI_row.cytomat
+    def __init__(self, row_idx, root, gui, DB, cytomat):
+        self.__root: Tk = root
+        self.cy = cytomat
         self.gui: GUI = gui
         self.__DB = DB
         self.row_idx=row_idx
@@ -171,9 +208,9 @@ class GUI_row():
         self.__label_slot =Label(self.__root, text=self.__DB.slot(self.row_idx) , relief='solid', bg= 'white', pady = 5, padx = 1)
         self.__label_role =Label(self.__root, text=self.__DB.role(self.row_idx) , relief='solid', bg= 'white', pady = 5, padx = 1)
         self.__label_plate=Label(self.__root, text=self.__DB.plate(self.row_idx), relief='solid', bg= 'white', pady = 5, padx = 1)
-        self.__btn_media  = Button(self.__root, text = "Mediachange", command = self.threadning_media)
-        self.__btn_eject  = Button(self.__root, text = "Eject",       command = self.threadning_eject)
-        self.__btn_test   = Button(self.__root, text = "Test",        command = self.threadning_test)
+        self.__btn_media  = Button(self.__root, text = "Mediachange", command = self.callback_media)
+        self.__btn_eject  = Button(self.__root, text = "Eject",       command = self.callback_eject)
+        self.__btn_test   = Button(self.__root, text = "Test",        command = self.callback_test)
         
         self.__label_slot.grid(  column = 0, row = self.row_idx+1, sticky='nsew', pady = 1)
         self.__label_role.grid(  column = 1, row = self.row_idx+1, sticky='nsew', pady = 1)
@@ -202,7 +239,7 @@ class GUI_row():
         self.__root.update()
 
     def busy_row(self, busy: bool):
-        if (busy):
+        if not (busy):
             self.__label_slot.config(bg= 'green')
             self.__label_role.config(bg= 'green')
             self.__label_plate.config(bg= 'green')
@@ -214,29 +251,25 @@ class GUI_row():
         self.__busy = busy                               #cahnge busy of all objects
         self.__root.update()
 
-    def threadning_media(self):
-        thread_media = threading.Thread(target=self.callback_media)
-        thread_media.start()
 
-    def threadning_eject(self):
-        thread_media = threading.Thread(target=self.callback_eject)
-        thread_media.start()
 
-    def threadning_test(self):
-        thread_media = threading.Thread(target=self.callback_test)
-        thread_media.start()
+   
 
-    
-            
     
     def callback_media(self):        
         if (self.__busy):            
-            self.gui.busy(False)
-            self.busy_row(True)
+            self.gui.busy(self.gui.executing)
+            self.busy_row(self.gui.executing)
             time.sleep(0.05)
-            self.mediachange()
-            self.gui.busy(True)
-            self.busy_row(False)
+            self.gui.executing = True 
+
+            thread_media = threading.Thread(target=self.mediachange)
+            thread_media.start()
+
+            self.gui.check_status_queue()
+
+            self.gui.busy(self.gui.executing)
+            self.busy_row(self.gui.executing)
         else:
             print('occupied')
     
@@ -244,7 +277,12 @@ class GUI_row():
         if (self.__busy):            
             self.gui.busy(False)
             self.busy_row(True)
-            self.eject()
+
+            thread_eject = threading.Thread(target=self.eject)
+            thread_eject.start()
+
+            self.gui.check_status_queue()
+
             self.gui.busy(True)
             self.busy_row(False)
         else:
@@ -254,7 +292,12 @@ class GUI_row():
         if (self.__busy):
             self.gui.busy(False)
             self.busy_row(True)
-            self.test()
+
+            thread_test = threading.Thread(target=self.test)
+            thread_test.start()
+
+            self.gui.check_status_queue()
+
             self.gui.busy(True)
             self.busy_row(False)
         else:
@@ -264,8 +307,10 @@ class GUI_row():
             
     
     def mediachange(self):
+        liste_cmd = [lambda: print("1"), lambda: print("2"), lambda: print("3"), lambda: print("4"), lambda: print("5")]
         print('call mediachange')
-        time.sleep(5)
+
+        self.cy.execute(liste_cmd)
         
     def eject(self):
         print("call eject")
@@ -274,8 +319,6 @@ class GUI_row():
     def test(self):
         print("call test")
         self.cy.execute(self.cy.plate_handler.test())
-
-        time.sleep(2)
 
 
 #gui = GUI()
