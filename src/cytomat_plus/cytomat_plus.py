@@ -1,5 +1,7 @@
 import sys
 import threading
+
+from cytomat import status
 #sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from inspect import signature
@@ -17,15 +19,16 @@ import time
 class CytomatPlus(Cytomat):
     
     plate_handler: PlateHandlerPlus
+    status_queue: Queue
     
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
-        self.__status_queue = Queue()
-        self.__status_queue.put({"interrupted": False, "updated": False})
         self.__interrupted = False
-        self.__queue_updated = False
         self.__mutex = threading.Lock()
+        self.__info_dict = {"interrupted": False, "updated": False, "done": False, "current_idx": 0, "total": 0 , "current_cmd":""} #Queue Dictionary
+        self.__status_queue = Queue()
+        self.__status_queue.put(self.__info_dict)
         #self.scanner = BarcodeScanner("COM3")
 
     def wait_until_not_busy(self, timeout:float  = 10, poll_intervall: float = 0.05):
@@ -39,6 +42,11 @@ class CytomatPlus(Cytomat):
             status = self.overview_status
                  
             
+
+
+    """
+    Queue Dictionary: {"current_idx": int, "total": int, "current_cmd": str, "updated": bool, "interrupted": bool, "Done?": bool}
+    """
     def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 10, poll_interval: float = 0.5)-> OverviewStatus:
         if not isinstance(command_list, list):
             command_list = [command_list]
@@ -47,39 +55,55 @@ class CytomatPlus(Cytomat):
 
         for idx, command in enumerate(command_list):
 
+
+
             status = self.get_status_from_status_queue()
 
             if status.get("interrupted") is True:
                 self.interrupt()
+                break
             else:
-                self.update_queue({"current_idx": idx, "total": len(command_list), "current_cmd": command.__name__, "updated": True})
-                time.sleep(2)
-                self.wait_until_not_busy(timeout, poll_interval)
-                command()
                 self.wait_until_not_busy(timeout, poll_interval)
 
-        self.update_queue(None)
+                self.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
+                
+                command()
+                time.sleep(2)
+
+        self.update_status_queue(done = True)
 
 
     def interrupt(self):
+        self.__interrupted = True
         raise InterruptedError("The Cytomat has been Interrupted")
 
-    def update_queue(self, *args):
-        for arg in args:
-            self.__status_queue.put(arg)
+  
 
-    def get_queue_updated(self):
-        return self.__queue_updated
+    def update_status_queue(self, interrupted: bool = None, current_idx: int = None, total: int = None, current_cmd: str = None , done: bool = None, updated: bool = None):         #only allowed to get arguments of the info dict
+        with self.__mutex:
+            infos = self.__status_queue.get_nowait()
+            infos['interrupted'] = interrupted
+            infos['current_idx'] = current_idx
+            infos['total'] = total
+            infos['current_cmd'] = current_cmd
+            infos['done'] = done
+            infos['updated'] = updated
+
+            self.__status_queue.put(infos)
+
 
     def get_status_queue(self):
         return self.__status_queue
-
+    
     def get_status(self):
         status = self.overview_status
         return status
 
-    def get_status_from_status_queue(self):             #gets queue items and clears it without blocking
-        return self.__status_queue.get_nowait()
+    def get_status_from_status_queue(self):
+        with self.__mutex:
+            status = self.__status_queue.get_nowait()
+            self.__status_queue.put(status)
+        return status
 
     def set_interrupted(self, status_bool):
         self.__interrupted = status_bool
@@ -92,5 +116,3 @@ class CytomatPlus(Cytomat):
 
     def get_mutex(self):
         return self.__mutex
-    
-
