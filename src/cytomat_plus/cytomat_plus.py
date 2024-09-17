@@ -68,6 +68,8 @@ class CytomatPlus(Cytomat):
                 self.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
                 
                 command()
+                self.wait_until_not_busy(timeout, poll_interval)
+
                 time.sleep(2)
 
         self.update_status_queue(done = True)
@@ -75,7 +77,7 @@ class CytomatPlus(Cytomat):
 
     def interrupt(self):
         self.__interrupted = True
-        raise InterruptedError("The Cytomat has been Interrupted")
+        print("the Cytomat has been Interrupted")
 
   
 
