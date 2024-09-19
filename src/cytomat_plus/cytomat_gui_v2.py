@@ -6,7 +6,6 @@ import time
 from tkinter import *
 from tkinter.ttk import Progressbar
 from queue import Empty, Queue
-from waiting import wait 
 
 import cytomat
 from cytomat import status
@@ -22,14 +21,17 @@ class DB():
     def __init__(self):
         self.conn = sqlite3.connect('C:\Labhub\Repos\smartlab-network\open-cytomat-plus\slots.db')
         self.cursor = self.conn.cursor()
-        self.cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId FROM slots ORDER BY SlotNumber ASC')
-        self.data_db = self.cursor.fetchall()
     
 
     def get_column_names(self):
         column_names = ["SlotNumber", "Role", "AssignedPlatePlateId"]
         
         return column_names
+
+    def get_SlotNumber_data(self)-> list[list]:
+        self.cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots ORDER BY SlotNumber ASC')
+        self.data_db = self.cursor.fetchall()
+        return self.data_db
 
     def slot(self, row_idx: int)->int:
         return self.data_db[row_idx][0]
@@ -40,8 +42,17 @@ class DB():
     def plate(self, row_idx: int)->str:
         return self.data_db[row_idx][2]
 
-    def insert(self):
+    def occupied(self, row_idx: int)->int:
+        return self.data_db[row_idx][3]
+
+    def update_slot(self, row_idx: int):
         pass
+    def update_plate(self, row_idx: int):
+        pass
+
+    def update_occupied(self, row_idx: int, occupied: int):
+        self.cursor.execute("UPDATE slots SET Occupied = ? WHERE SlotNumber = ?", (occupied, self.slot(row_idx)))
+        self.conn.commit()
 
 
 class GUI():
@@ -55,7 +66,7 @@ class GUI():
         #self.root.geometry("1920x1080")
         self.__root.geometry("920x640")
         self.__DB = DB();
-        self.__cytomat = CytomatPlus(parameters.COM_port)
+        self.__cytomat= CytomatPlus(parameters.COM_port)
         self.nr_cmd = 3
         self.scale_factor_x = 8
         self.obj_list_rows: list[GUI_row] = []
@@ -76,6 +87,8 @@ class GUI():
         for row in self.obj_list_rows:
             row.busy(busy)
 
+    def get_cytomat_status(self):
+        return self.__cytomat.get_status()
 
     """
     Creates Overview consisting of 4 headers and n rows x 6 columns of witch 3 are Data and 3 commands
@@ -83,10 +96,17 @@ class GUI():
     def create_overview(self):
         self.set_dynamic_window_settings()
         self.create_headers()
+        self.create_row_objects()
 
-        for row_idx in range(len(DB().data_db)):
+    def create_row_objects(self):
+        data_db = self.__DB.get_SlotNumber_data()
+
+        for row_idx in range(len(data_db)):
             row = GUI_row(row_idx+1, root=self.__root, gui = self, DB=self.__DB, cytomat=self.__cytomat)
             self.obj_list_rows.append(row)
+
+    def update_overview(self):
+        self.create_row_objects()
 
 
     def set_dynamic_window_settings(self):
@@ -97,7 +117,7 @@ class GUI():
         self.__root.columnconfigure(4, weight=1)
         self.__root.columnconfigure(5, weight=1)
 
-        for i in range(len(DB().data_db) + 2):
+        for i in range(len(self.__DB.get_SlotNumber_data()) + 2):
             self.__root.rowconfigure(i, weight = 1)
     
     def create_headers(self):
@@ -236,13 +256,22 @@ class GUI():
 
         #self.__reboot_window.overrideredirect(True)
 
-        self.cyto_init_btn = Button(self.__reboot_window, bg = 'red', text="Re-Init Cytomat PH", command = self.callback_cyto_init_btn, relief='solid', font=('Helvetica', 18))
+        self.cyto_init_btn = Button(self.__reboot_window, bg = 'red', text="Re-Init Cytomat PH", command = self.callback_cyto_init_btn, relief='solid', font=('Helvetica', 16))
         self.cyto_init_btn.pack(expand=True, fill='both')
+
+        self.__continue_btn = Button(self.__reboot_window, text="Continue the current command", command = self.callback_continue_btn, font =('Helvetica', 16))
+        self.__continue_btn.pack(expand=True, fill='both')
+
+        self.__get_back_btn = Button(self.__reboot_window, text = "Undo command", command=self.callback_get_back_btn, font =('Helvetica', 16))
+        self.__get_back_btn.pack(expand = True, fill = 'both')
 
 
         self.__reboot_window.update()
         self.__reboot_window.update_idletasks()
 
+
+    def callback_get_back_btn(self):
+        self.get_back()
 
 
     def callback_cyto_init_btn(self):
@@ -264,6 +293,15 @@ class GUI():
 
         self.close_cyto_init()
         self.done.set(0)
+
+    def callback_continue_btn(self):
+        self.continue_()
+
+    def get_back(self):
+        pass
+
+    def continue_(self):
+        pass
 
     def cyto_init(self):
         self.__cytomat.execute(lambda: self.__cytomat.plate_handler.initialize(), timeout=30)
@@ -300,36 +338,54 @@ class GUI_row():
         self.create()
         
     def create(self):
+        print(self.__DB.occupied(self.row_idx -1))
         self.__label_slot =Label(self.__root, text=self.__DB.slot(self.row_idx-1) , relief='solid', bg= 'white', pady = 5, padx = 1)
         self.__label_role =Label(self.__root, text=self.__DB.role(self.row_idx-1) , relief='solid', bg= 'white', pady = 5, padx = 1)
         self.__label_plate=Label(self.__root, text=self.__DB.plate(self.row_idx-1), relief='solid', bg= 'white', pady = 5, padx = 1)
-        self.__btn_media  = Button(self.__root, text = "Mediachange", command = self.callback_mediachange)
-        self.__btn_eject  = Button(self.__root, text = "Eject",       command = self.callback_eject)
-        self.__btn_test   = Button(self.__root, text = "Test",        command = self.callback_test)
+        self.__btn_media  = Button(self.__root, text = "Mediachange")
+        self.__btn_eject  = Button(self.__root, text = "Insert", command = self.callback_inject)
+        self.__btn_test   = Button(self.__root, text = "Test")
         
         self.__label_slot.grid(  column = 0, row = self.row_idx, sticky='nsew', pady = 1)
         self.__label_role.grid(  column = 1, row = self.row_idx, sticky='nsew', pady = 1)
         self.__label_plate.grid( column = 2, row = self.row_idx, sticky='nsew', pady = 1)
         self.__btn_media.grid(   column=  3, row = self.row_idx, sticky = 'nsew', ipadx = len("Mediachange"))
-        self.__btn_eject.grid(   column=  4, row = self.row_idx, sticky = 'nsew', ipadx = len("Eject"))
+        self.__btn_eject.grid(   column=  4, row = self.row_idx, sticky = 'nsew', ipadx = len("Insert"))
         self.__btn_test.grid(    column=  5, row = self.row_idx, sticky = 'nsew', ipadx = len("Test"))
+
+        if self.__DB.occupied(self.row_idx - 1) == 1:
+            self.__label_slot.config(bg='green')
+            self.__label_role.config(bg='green')
+            self.__label_plate.config(bg='green')
+            self.__btn_eject.config(bg = 'green', text = 'Eject', command=self.callback_eject)
+            self.__btn_media.config(bg = 'green', command = self.callback_mediachange)
+            self.__btn_test.config(bg = 'green', command  = self.callback_test)
 
 
     def busy(self, unlock: bool): 
         if (unlock) is True:
-            self.__label_slot.config( bg = 'white')        
+            self.__label_slot.config( bg = 'white')      
             self.__label_role.config( bg = 'white')        
             self.__label_plate.config(bg = 'white')        
             self.__btn_media.config(state = NORMAL)
             self.__btn_eject.config(state = NORMAL)
             self.__btn_test.config( state = NORMAL)
+
+            if self.__DB.occupied(self.row_idx-1) == 1:
+                self.__btn_media.config(bg = 'green')
+                self.__btn_eject.config(bg = 'green')
+                self.__btn_test.config( bg = 'green')
+
+                self.__label_slot.config( bg = 'green')      
+                self.__label_role.config( bg = 'green')        
+                self.__label_plate.config(bg = 'green') 
         else:
             self.__label_slot.config( bg = 'grey')        
             self.__label_role.config( bg = 'grey')        
             self.__label_plate.config(bg = 'grey')        
-            self.__btn_media.config(state = DISABLED)
-            self.__btn_eject.config(state = DISABLED)
-            self.__btn_test.config( state = DISABLED)
+            self.__btn_media.config(state = DISABLED, bg = 'white')
+            self.__btn_eject.config(state = DISABLED, bg = 'white')
+            self.__btn_test.config( state = DISABLED, bg = 'white')
             
         self.__busy=unlock
         self.__root.update()
@@ -350,7 +406,74 @@ class GUI_row():
 
 
 
-   
+    def callback_inject(self):
+        status = self.gui.get_cytomat_status()
+        if status.transfer_station_occupied is False:
+            print("There is no plate on the transfer station")
+        else:
+            if (self.__busy):            
+                self.gui.busy(False)
+                self.busy_row(False)
+
+                self.gui.create_progress_window()
+
+                thread_eject = threading.Thread(target=self.inject)
+                thread_eject.start()
+
+                self.gui.check_status_queue()
+                self.gui.close_progress_window()
+
+                thread_eject.join()
+
+                if self.gui.get_interrupted() is True:
+
+                    self.gui.set_interrupted(False)
+                    self.gui.reinitialize_plate_handler_window()
+                    self.__root.wait_variable(self.gui.done)
+
+
+                self.__DB.update_occupied(self.row_idx-1, 1)
+                time.sleep(2)
+                self.__root.update()
+                self.gui.update_overview()
+
+            else:
+                print('occupied')
+
+
+    def callback_eject(self):
+        status = self.gui.get_cytomat_status()
+        if status.transfer_station_occupied is True:
+            print("The transfer station is occupiued")
+
+        else:
+            if (self.__busy):            
+                self.gui.busy(False)
+                self.busy_row(False)
+
+                self.gui.create_progress_window()
+
+                thread_eject = threading.Thread(target=self.eject)
+                thread_eject.start()
+
+                self.gui.check_status_queue()
+                self.gui.close_progress_window()
+
+                thread_eject.join()
+
+                if self.gui.get_interrupted() is True:
+
+                    self.gui.set_interrupted(False)
+                    self.gui.reinitialize_plate_handler_window()
+                    self.__root.wait_variable(self.done)
+
+                self.__DB.update_occupied(self.row_idx-1, 0)
+                time.sleep(2)
+                self.__root.update()
+                self.gui.update_overview()
+            else:
+                print('occupied')
+
 
     
     def callback_mediachange(self):        
@@ -364,19 +487,15 @@ class GUI_row():
             thread_media.start()
 
             self.gui.check_status_queue()
-            
             self.gui.close_progress_window()
 
             thread_media.join()
 
             if self.gui.get_interrupted() is True:
+
                 self.gui.set_interrupted(False)
-
-
                 self.gui.reinitialize_plate_handler_window()
-
                 self.__root.wait_variable(self.gui.done)
-
 
                 self.gui.busy(True)
                 self.busy_row(True)
@@ -388,39 +507,12 @@ class GUI_row():
            
         else:
             print('occupied')
-    
-    def callback_eject(self):
-        if (self.__busy):            
-            self.gui.busy(False)
-            self.busy_row(False)
 
-            self.gui.create_progress_window()
-
-            thread_eject = threading.Thread(target=self.eject)
-            thread_eject.start()
-
-            self.gui.check_status_queue()
-            self.gui.close_progress_window()
-
-            thread_eject.join()
-
-            if self.gui.get_interrupted() is True:
-
-                self.gui.reinitialize_plate_handler_window()
-                self.gui.check_status_queue()
-
-                self.gui.busy(True)
-                self.busy_row(True)
-            else:
-                self.gui.busy(True)
-                self.busy_row(True)
-        else:
-            print('occupied')
             
     def callback_test(self):
         if (self.__busy):
             self.gui.busy(False)
-            self.busy_row(True)
+            self.busy_row(False)
 
             self.gui.create_progress_window()
 
@@ -428,16 +520,25 @@ class GUI_row():
             thread_test.start()
 
             self.gui.check_status_queue()
-
             self.gui.close_progress_window()
 
-            self.gui.busy(True)
-            self.busy_row(False)
+            thread_test.join()
+
+            if self.gui.get_interrupted() is True:
+
+                self.gui.set_interrupted(False)
+                self.gui.reinitialize_plate_handler_window()
+                self.__root.wait_variable(self.gui.done)
+
+                self.gui.busy(True)
+                self.busy_row(True)
+            else:
+                self.gui.busy(True)
+                self.busy_row(True)
+               
         else:
             print('occupied')    
-    
-    
-            
+
     
     def mediachange(self):
         liste_cmd = [lambda: print("1"), lambda: print("2"), lambda: print("3"), lambda: print("4"), lambda: print("5")]
@@ -446,13 +547,20 @@ class GUI_row():
         self.cy.execute(liste_cmd)
         
     def eject(self):
-        print("call eject")
-        time.sleep(2)
+        liste_cmd = [lambda: print("6"), lambda: print("7"), lambda: print("8"), lambda: print("9"), lambda: print("10")]
+        print('call ejectz')
+
+        self.cy.execute(liste_cmd)
 
     def test(self):
         print("call test")
         self.cy.execute(self.cy.plate_handler.test())
 
+    def inject(self):
+        liste_cmd = [lambda: print("6"), lambda: print("7"), lambda: print("8"), lambda: print("9"), lambda: print("10")]
+        print('call inject')
+
+        self.cy.execute(liste_cmd)
 
 #gui = GUI()
 #gui.create_overview()

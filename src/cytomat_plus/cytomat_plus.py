@@ -10,7 +10,7 @@ from cytomat.status import OverviewStatus
 from .plate_handler_plus import PlateHandlerPlus
 from queue import Queue
 from typing import Union
-from ws_barcode_scanner import BarcodeScanner
+#from ws_barcode_scanner import BarcodeScanner
 #from .cytomat_gui_v2 import GUI
 import time
 
