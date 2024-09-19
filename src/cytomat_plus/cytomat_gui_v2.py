@@ -1,3 +1,4 @@
+from concurrent.futures import thread
 import sys 
 import sqlite3
 import threading 
@@ -67,19 +68,23 @@ class GUI():
 
     def get_root(self):
         return self.__root
+    
+    def get_mutex(self):
+        return self.__cytomat.get_mutex()
 
-    def get_btn_unlock(self)->bool:
-        return self.__btn_lock
+    def busy(self, busy: bool):
+        for row in self.obj_list_rows:
+            row.busy(busy)
 
-    def set_btn_unlock(self, b:bool):
-        self.__btn_lock = b
 
+    """
+    Creates Overview consisting of 4 headers and n rows x 6 columns of witch 3 are Data and 3 commands
+    """
     def create_overview(self):
         self.set_dynamic_window_settings()
         self.create_headers()
 
         for row_idx in range(len(DB().data_db)):
-            print(row_idx)
             row = GUI_row(row_idx+1, root=self.__root, gui = self, DB=self.__DB, cytomat=self.__cytomat)
             self.obj_list_rows.append(row)
 
@@ -108,88 +113,62 @@ class GUI():
         self.__header_4 = Label(self.__root, text='command', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5 )
         self.__header_4.grid(column=3, row=0, pady = 20, sticky = 'nsew', columnspan= 3, ipadx = len("commands"))
 
-
-
-
-    def get_mutex(self):
-        return self.__cytomat.get_mutex()
-
     """
+    Creates a progress window with opens when a command has been clicked. Consisting of a progress bar, status label and an interrupt button
     """
 
-    def reinitialize_plate_handler_window(self, queue):
-        self.__reboot_window = Toplevel(master = self.__root)
-        self.__reboot_window.title("Initialize Plate_handler")
-        self.__reboot_window.geometry("400x300+400+400")
-        self.__reboot_window.overrideredirect(True)
+    def create_progress_window(self):
+        self.__progress_window = Toplevel(master = self.__root)
+        self.__progress_window.geometry("800x200+400+400")
+        self.__progress_window.title("Progress window")
+        #self.__progress_window.overrideredirect(True)
 
-        self.__cyto_init_btn = Button(self.__reboot_window, text = 'Initialize Cytomat Platehandler', bg = 'red', command = lambda: self.callback_cyto_init_btn(queue))
-        self.__cyto_init_btn.grid(ipadx = 400, ipady = 400)
+        self.create_progressbar()
+        self.create_status_label()
+        self.create_interrupt_btn()
 
-    def callback_cyto_init_btn(self, queue: Queue):
-        self.__cyto_init_btn.config(state = DISABLED)
+    def close_progress_window(self):
+        self.__progress_window.destroy()
 
-        
-        thread_init = threading.Thread(target=self.cyto_init)
-        thread_init.start()
+    def create_progressbar(self):
+        self.__progressbar = Progressbar(self.__progress_window, maximum=100)
+        self.__progressbar.grid(row = 0, column=0, columnspan=2, padx=5, pady = 50, sticky = 'new', ipadx = 200)
 
-        thread_init.join()
+    def create_status_label(self):
+        self.__status_label = Label(self.__progress_window, text = "status")
+        self.__status_label.grid(row = 0, column=1, columnspan=2, ipadx = 200, pady = 50, sticky = 'sew')
 
-        get = queue.get_nowait()
-        queue.put({"busy": False})
+    def create_interrupt_btn(self):
+        self.__interrupt_btn = Button(self.__progress_window, text="Interrupt", bg = 'red', command = self.interrupt_btn_callback)  #calling interrupte cmd
+        self.__interrupt_btn.grid(row = 0, column = 3, ipadx = 100, ipady = 50, pady = 20, padx=5)
 
-        self.__cyto_init_btn.destroy()
+    def interrupt_btn_callback(self):    #setting interrupted True so it can be updated in the Queue
+        self.__interrupted = True
 
-        done_label = Label(self.__reboot_window, text="The Cytomat has been Re-initialized")
-        done_label.grid(ipadx = 400, ipady = 400)
+    def get_interrupted(self):
+        return self.__interrupted
 
-        self.close_cyto_init_btn()
-        self.set_btn_unlock(True)
+    def set_interrupted(self, vbool):
+        self.__interrupted = vbool
 
-    def cyto_init(self):
+    def update_progressbar(self, percent: float):
+        self.__progressbar["value"] = percent
+        self.__root.update_idletasks()
+    
+    def update_status_label(self, text: str):
+        self.__status_label.config(text = text)
+        self.__root.update()
 
-        self.__cytomat.set_interrupted(False)
-        self.__cytomat.execute(lambda: self.__cytomat.plate_handler.initialize(), timeout=30)
-
-    def close_cyto_init_btn(self):
-        self.__reboot_window.destroy()
-
-
-    def wait_until_not_busy(self, queue:Queue, timeout:float  = 60, poll_intervall: float = 0.1):
-
-        if queue.empty() is True:
-            print("Queue is Empty, this should not happen, Idiot")
-        else:
-            max_time = timeout
-            start_time = time.time()
-
-            get = queue.get_nowait()
-            queue.put(get)
-            busy = get.get('busy')
-
-            while busy is True:
-                if (time.time()-start_time) >= max_time:
-                    raise TimeoutError(f"Still busy after {max_time} seconds")
-                time.sleep(poll_intervall)
-                print("!")
-                get = queue.get_nowait()
-                queue.put(get)
-                busy = get.get('busy')
 
     """
+    A loop with checks if the Queue, wich the main thread and the "Cytomat execute thread" are using to communicate,
+    has been updated and then Updates the Progress window
     """
 
-
-    def clear_queue(self):
-        if not self.status_queue.empty():
-                item = self.status_queue.get_nowait()
-
-   
     def check_status_queue(self):
 
         if self.__interrupted is True:
             self.update_status_queue(interrupted = True)
-
             return None
 
         if self.__status_queue.empty() is True:
@@ -217,61 +196,15 @@ class GUI():
             self.update_status_label("Done")
             self.update_status_queue(updated=False)
             time.sleep(1)
-            self.set_btn_unlock(True)
+            self.clear_queue()
+
             return None
 
         self.__progress_window.update()
         time.sleep(0.5)
         self.check_status_queue()
 
-    def create_progress_window(self):
-        self.__progress_window = Toplevel(master = self.__root)
-        self.__progress_window.geometry("800x200+400+400")
-        self.__progress_window.title("Progress window")
-        #self.__progress_window.overrideredirect(True)
 
-        self.create_progressbar()
-        self.create_status_label()
-        self.create_interrupt_btn()
-
-    def close_progress_window(self):
-        self.__progress_window.destroy()
-
-
-
-    """
-
-    """
-    def create_progressbar(self):
-        self.__progressbar = Progressbar(self.__progress_window, maximum=100)
-        self.__progressbar.grid(row = 0, column=0, columnspan=2, padx=5, pady = 50, sticky = 'new', ipadx = 200)
-
-    def create_status_label(self):
-        self.__status_label = Label(self.__progress_window, text = "status")
-        self.__status_label.grid(row = 0, column=1, columnspan=2, ipadx = 200, pady = 50, sticky = 'sew')
-
-    def create_interrupt_btn(self):
-        self.__interrupt_btn = Button(self.__progress_window, text="Interrupt", bg = 'red', command = self.interrupt_btn_callback)  #calling interrupte cmd
-        self.__interrupt_btn.grid(row = 0, column = 3, ipadx = 100, ipady = 50, pady = 20, padx=5)
-
-    def interrupt_btn_callback(self):    #setting interrupted True so it can be updated in the Queue
-        self.__interrupted = True
-
-    def get_interrupted(self):
-        return self.__interrupted
-
-    def update_progressbar(self, percent: float):
-        self.__progressbar["value"] = percent
-        self.__root.update_idletasks()
-    
-    def update_status_label(self, text: str):
-        self.__status_label.config(text = text)
-        self.__root.update()
-
-
-    """
-
-    """
 
     def update_status_queue(self, interrupted: bool = None, current_idx: int = None, total: int = None, current_cmd: str = None , Done: bool = None, updated: bool = None):         #only allowed to get arguments of the info dict
         with self.__mutex:
@@ -284,15 +217,66 @@ class GUI():
             infos['updated'] = updated
 
             self.__status_queue.put(infos)
+            #print(infos)
 
-            
-    def busy(self, busy: bool):
-        for row in self.obj_list_rows:
-            row.busy(busy)
+    def clear_queue(self):
+        if self.__status_queue.empty() is False:
+            self.update_status_queue()
+
+    """
+    Creates a window to Initialize the Plate handler of the Cytomat after an command has been interrupted 
+    """
+    def reinitialize_plate_handler_window(self)->Button:
+        self.__reboot_window = Toplevel(master = self.__root)
+        self.__reboot_window.title("Initialize Plate handler")
+        self.__reboot_window.geometry("400x300+400+400")
+        
+        self.done = IntVar()
+        
+
+        #self.__reboot_window.overrideredirect(True)
+
+        self.cyto_init_btn = Button(self.__reboot_window, bg = 'red', text="Re-Init Cytomat PH", command = self.callback_cyto_init_btn, relief='solid', font=('Helvetica', 18))
+        self.cyto_init_btn.pack(expand=True, fill='both')
+
+
+        self.__reboot_window.update()
+        self.__reboot_window.update_idletasks()
 
 
 
-    
+    def callback_cyto_init_btn(self):
+
+        self.cyto_init_btn.config(state = DISABLED)
+
+        thread_init = threading.Thread(target=self.cyto_init)
+        thread_init.start()
+        
+        thread_init.join()
+       
+        self.cyto_init_btn.destroy()
+
+        done_label = Label(self.__reboot_window, text="The Cytomat has been Re-initialized", font=('Helvetica', 20))
+        done_label.pack(expand = True, fill = 'both')
+        self.__reboot_window.update()
+
+        time.sleep(1)
+
+        self.close_cyto_init()
+        self.done.set(0)
+
+    def cyto_init(self):
+        self.__cytomat.execute(lambda: self.__cytomat.plate_handler.initialize(), timeout=30)
+
+    def close_cyto_init(self):
+        self.__reboot_window.destroy()
+
+    """
+    """
+
+"""
+Every row of the gui consists of an object of the GUI_row class, a 6 collumns of wich 3 are data and 3 commands
+"""
 class GUI_row():
     __busy = True
     __label_slot : Label
@@ -371,9 +355,8 @@ class GUI_row():
     
     def callback_mediachange(self):        
         if (self.__busy):
-            self.gui.set_btn_unlock(False)
-            self.gui.busy(self.gui.get_btn_unlock)
-            self.busy_row(self.gui.get_btn_unlock)
+            self.gui.busy(False)
+            self.busy_row(False)
 
             self.gui.create_progress_window()
 
@@ -387,29 +370,29 @@ class GUI_row():
             thread_media.join()
 
             if self.gui.get_interrupted() is True:
-                queue = Queue()
-                queue.put({"busy": True})
+                self.gui.set_interrupted(False)
 
-                self.gui.reinitialize_plate_handler_window(queue)
-                print("hey")
-                wait_thread = threading.Thread(target=self.gui.wait_until_not_busy, args=(queue, ))
-                wait_thread.start()
-                print("hey")
-                wait_thread.join()
-            
-            
-            
-            print(self.gui.get_btn_unlock())
 
-            self.gui.busy(self.gui.get_btn_unlock)
-            self.busy_row(self.gui.get_btn_unlock)
+                self.gui.reinitialize_plate_handler_window()
+
+                self.__root.wait_variable(self.gui.done)
+
+
+                self.gui.busy(True)
+                self.busy_row(True)
+ 
+            else:
+                self.gui.busy(True)
+                self.busy_row(True)
+
+           
         else:
             print('occupied')
     
     def callback_eject(self):
         if (self.__busy):            
             self.gui.busy(False)
-            self.busy_row(True)
+            self.busy_row(False)
 
             self.gui.create_progress_window()
 
@@ -417,11 +400,20 @@ class GUI_row():
             thread_eject.start()
 
             self.gui.check_status_queue()
-
             self.gui.close_progress_window()
 
-            self.gui.busy(True)
-            self.busy_row(False)
+            thread_eject.join()
+
+            if self.gui.get_interrupted() is True:
+
+                self.gui.reinitialize_plate_handler_window()
+                self.gui.check_status_queue()
+
+                self.gui.busy(True)
+                self.busy_row(True)
+            else:
+                self.gui.busy(True)
+                self.busy_row(True)
         else:
             print('occupied')
             

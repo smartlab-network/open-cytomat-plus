@@ -61,7 +61,7 @@ class CytomatPlus(Cytomat):
 
             if status.get("interrupted") is True:
                 self.interrupt()
-                break
+                return
             else:
                 self.wait_until_not_busy(timeout, poll_interval)
 
@@ -74,11 +74,11 @@ class CytomatPlus(Cytomat):
 
         self.update_status_queue(done = True)
 
-
     def interrupt(self):
-        self.__interrupted = True
+        #self.__interrupted = True
         print("the Cytomat has been Interrupted")
-
+        self.update_status_queue()
+        
   
 
     def update_status_queue(self, interrupted: bool = None, current_idx: int = None, total: int = None, current_cmd: str = None , done: bool = None, updated: bool = None):         #only allowed to get arguments of the info dict
