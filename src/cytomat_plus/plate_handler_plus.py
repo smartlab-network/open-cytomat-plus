@@ -1,9 +1,7 @@
 from ast import Raise
 import sys
 import time
-from tkinter import COMMAND
-from token import COMMA
-from turtle import delay
+import os
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus
@@ -94,7 +92,32 @@ class PlateHandlerPlus(PlateHandler):
         ]
         return command_list
 
-    
+    def get_plate_do_messurement_bring_bag_plate(self, slot_a: int, slot_b:int) -> list[OverviewStatus]:
+        command_list :list[OverviewStatus]
+        command_list = [
+            lambda: self.move_plate_from_slot_to_handler(slot_a),
+            lambda: self.move_plate_from_handler_to_slot(slot_b),
+            lambda: self.foc_cmd(),
+            lambda: self.move_plate_from_slot_to_handler(slot_b),
+            lambda: self.move_plate_from_handler_to_slot(slot_a)
+            ]
+        return command_list
+
+    def move_plate_from_slot_a_to_slot_b(self, slot_a: int, slot_b:int):
+        command_list :list[OverviewStatus]
+        command_list = [
+        lambda: self.move_plate_from_slot_to_handler(slot_a),
+        lambda: self.move_plate_from_handler_to_slot(slot_b)]
+
+        return command_list
+
+
+    def foc_cmd(self):
+        command_list = list[OverviewStatus]
+        command_list = [
+            lambda: os.system(r'C:\labhub\Import\FOC48.bat')]
+        return command_list 
+
     def test(self) -> list[OverviewStatus]:
         command_list: list[OverviewStatus]
         command_list = [

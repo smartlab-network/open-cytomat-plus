@@ -1,7 +1,11 @@
+import subprocess
 import sys
 sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 import time
+
+
+
 print("running")
 
 #time.sleep(2)
