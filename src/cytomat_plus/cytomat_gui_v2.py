@@ -686,12 +686,6 @@ class GUI_row():
         self.gui.busy_v = False
         self.gui.update_overview()
 
-
-
-
-
-
-
     def callback_eject(self):
         status = self.gui.get_cytomat_status()
 
@@ -739,8 +733,6 @@ class GUI_row():
         self.__root.update()
         self.gui.busy_v = False
         self.gui.update_overview()
-
-
 
     def callback_mediachange(self):
         if self.gui.busy_v is True:
@@ -846,15 +838,15 @@ class GUI_row():
         self.cy.execute(self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = 6, slot_b = self.slot))
 
     def run_foc(self, _timeout: int =180):
+        cmd_l = f'C:\\labhub\\Import\\FOC48.bat {self.plate}'
         try:
-            process = subprocess.run(r'C:\labhub\Import\FOC48.bat', timeout=_timeout, shell = True)
+            process = subprocess.run(cmd_l, timeout=_timeout, shell = True)
             print("done")
         except subprocess.TimeoutExpired:
 
             print(" timeout expired")
 
                 #os.system(r'C:\labhub\Import\FOC48.bat')
-        
 
     def insert(self):
         self.cy.execute(lambda: self.cy.plate_handler.move_plate_from_transfer_station_to_slot(self.slot), timeout = 20)
