@@ -1,13 +1,17 @@
+from ast import Delete
 import sys 
 import sqlite3
 import threading 
 import subprocess
 import time
 import os
+import flow
+from datetime import datetime
 from tkinter import *
 from tkinter.ttk import Progressbar
 from queue import Empty, Queue
 from datetime import datetime
+from turtle import color
 
 import cytomat
 from cytomat import status
@@ -55,7 +59,7 @@ class DB():
         self.conn.commit()
 
     def delete_plate(self, row_idx):
-        self.cursor.execute("UPDATE slots SET AssignedPlatePlateId = Null WHERE SlotNumber =?", (self.slot(row_idx),))
+        self.cursor.execute("UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?", (None, self.slot(row_idx),))
         self.conn.commit()
 
     def check_if_plate_is_in(self, plate_id)->bool:
@@ -68,9 +72,12 @@ class DB():
             return False
 
     def update_occupied(self, row_idx: int, occupied: int):
-        self.cursor.execute("UPDATE slots SET Occupied = ? WHERE SlotNumber = ?", (occupied, self.slot(row_idx)))
+        self.cursor.execute("UPDATE slots SET Occupied = ? WHERE SlotNumber = ?", (occupied, self.slot(row_idx),))
         self.conn.commit()
 
+    def write_log(self, plate_id: str, action: str, time_stamp):
+        self.cursor.execute("INSERT INTO PlateActions (TimeStamp, PlateId, Acction) Values (?,?,?),",(time_stamp, plate_id, action,))
+        self.conn.commit()
 
 class GUI():
     __DB : DB
@@ -511,6 +518,7 @@ class GUI():
     def close_cyto_init(self):
         self.__reboot_window.destroy()
 
+
     """
     """
 
@@ -527,6 +535,7 @@ class GUI_row():
     __DB            : DB
     cy              : CytomatPlus
     row_idx         : int
+    command_map: dict
     #db_row: DB_row
 
     def __init__(self, row_idx, root, gui, DB, cytomat, transfer_oc: bool):
@@ -535,47 +544,93 @@ class GUI_row():
         self.gui: GUI = gui
         self.__DB = DB
 
+
         self.row_idx=row_idx
         self.slot = self.__DB.slot(self.row_idx-1)
         self.role = self.__DB.role(self.row_idx-1)
         self.plate = self.__DB.plate(self.row_idx-1)
         self.occupied = self.__DB.occupied(self.row_idx - 1) #DB value
+
+        #print(f"SlotNumber:{self.slot}, Role: {self.role}, Occupied: {self.occupied}, AssignedPlatePlateId: {self.plate}")
+
         self.transfer_oc = transfer_oc
         self.cyto_status = self.gui.get_cytomat_status()
+        self.command_map = self.command_map_()
         self.create()
         
+        # The three bools in the hashmap stand for 1.: Transfer_station Occupied, 2.: Plate is assigned, 3.: the Slot is occupied 
+    def command_map_(self)->dict:
+        cmd_map = {
+            (False, False, False): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'white', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_register(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Register',
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
+
+            (False, False, True): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'grey', 'text_left' :'None',
+                                    'cmd_middle': None, 'state_middle': 'disabled', 'color_middle': 'grey', 'text_middle':'None',
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'grey', 'text_right': 'None'},
+
+            (False, True, False): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'white', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_delete(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Delete',
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
+
+            (False, True, True): {'cmd_left': lambda: self.callback_mediachange(), 'state_left': 'normal', 'color_left': 'green', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_eject(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Eject',
+                                    'cmd_right': lambda: self.callback_messurement(), 'state_right': 'normal', 'color_right': 'green', 'text_right': 'FOC48'},
+
+            (True, False, False): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'white', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_register(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Register',
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
+
+            (True, False, True): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'grey', 'text_left' :'None',
+                                    'cmd_middle': None, 'state_middle': 'disabled', 'color_middle': 'grey', 'text_middle':'None',
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'grey', 'text_right': 'None'},
+
+            (True, True, False): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'white', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_delete(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Delete',
+                                    'cmd_left': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
+
+            (True, True, True): {'cmd_left': lambda: self.callback_mediachange(), 'state_left': 'normal', 'color_left': 'green', 'text_left' :'mediachange',
+                                    'cmd_middle': lambda: self.callback_insert(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Insert',
+                                    'cmd_right': lambda: self.callback_messurement(), 'state_right': 'normal', 'color_right': 'green', 'text_right': 'FOC48'},
+            }
+
+        return cmd_map
+
     def create(self):
-
-        if self.transfer_oc is True:
-            occupied0 = "green"
-            occupied1 = "white"
+        if self.plate is None:
+            plate_bool = False
         else: 
-            occupied0 = "white"
-            occupied1 = "green"
-
-
+            plate_bool = True
 
         if self.occupied == 0:
-
-            self.__label_slot =Label(self.__root, text=self.slot , relief='solid', pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__label_role =Label(self.__root, text=self.role , relief='solid',pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__label_plate=Label(self.__root, text=self.plate, relief='solid', pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__btn_media  = Button(self.__root, text = "Mediachange", font=('Helvetica', 14))
-            self.__btn_eject  = Button(self.__root, text = "Insert",      bg = occupied0, command = self.callback_insert, font=('Helvetica', 14))
-            self.__btn_messurement   = Button(self.__root, text = "FOC48", font=('Helvetica', 14), state = DISABLED)
-
-        elif self.occupied == 1:
-
-            self.__label_slot =Label(self.__root, text=self.slot , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__label_role =Label(self.__root, text=self.role , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__label_plate=Label(self.__root, text=self.plate, relief='solid', pady = 1, padx = 1, font=('Helvetica', 14))
-            self.__btn_media  = Button(self.__root, text = "Mediachange", bg = "green", font=('Helvetica', 14), command = self.callback_mediachange)
-            self.__btn_eject  = Button(self.__root, text = "eject"      , bg = occupied1, command = self.callback_eject, font=('Helvetica', 14))
-            self.__btn_messurement   = Button(self.__root, text = "FOC48"       , bg = "green", font=('Helvetica', 14), command = self.callback_messurement)
+            occupied_bool = False
         else:
-            print(f"The plate: {self.plate} has a wrong value for {self.occupied}, i must be 0 or 1")
+            occupied_bool = True
 
-        if self.gui.busy_v is True:
+        cmd_left = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['cmd_left']
+        bg_left = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['color_left']
+        text_left = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['text_left']
+        state_left = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['state_left']
+
+        cmd_middle = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['cmd_middle']
+        bg_middle = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['color_middle']
+        text_middle = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['text_middle']
+        state_middle = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['state_middle']
+
+        cmd_right = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['cmd_right']
+        bg_right = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['color_right']
+        text_right = self.command_map[(self.transfer_oc, plate_bool, occupied_bool)]['text_right']
+        state_right = self.command_map[(self.transfer_oc, plate_bool,occupied_bool)]['state_right']
+
+        self.__btn_media = Button(self.__root, text = text_left, bg = bg_left, command= cmd_left, state = state_left, font=('Helvetica', 14))
+        self.__btn_eject = Button(self.__root, text = text_middle, bg = bg_middle, command = cmd_middle, state = state_middle, font=('Helvetica', 14))
+        self.__btn_messurement = Button(self.__root, text = text_right, bg = bg_right, command = cmd_right, state = state_right, font=('Helvetica', 14))
+
+        self.__label_slot =Label(self.__root, text=self.slot , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
+        self.__label_role =Label(self.__root, text=self.role , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
+        self.__label_plate=Label(self.__root, text=self.plate, relief='solid', pady = 1, padx = 1, font=('Helvetica', 14))
+
+        if self.gui.busy is True:
             self.busy(True)
             if self.gui.busy_row == self.row_idx:
                 self.busy_row(True)
@@ -628,7 +683,40 @@ class GUI_row():
     """
     Callback functions of the Buttons
     """
+    def callback_register(self):
+        if self.gui.busy_v is True:
+            return
 
+        if self.role != 0:
+            print("ah")
+            print(self.role)
+            print(self.slot)
+            print("This Plate is not for storrage")
+            return
+
+        self.gui.busy_v = True
+        self.gui.busy_row = int(self.row_idx)
+
+        self.gui.busy(True)
+        self.busy_row(True)
+
+        #Checking if the slot is assigned to a Plate 
+        if self.plate is None:
+            self.gui.create_insert_new_Plate(self.row_idx-1)
+            self.__root.wait_variable(self.gui.wait_for_submit)
+
+            if self.gui.submit == False:
+                self.gui.busy_v = False
+                self.gui.update_overview()
+                return
+
+        
+
+
+    def callback_delete(self):
+        self.delete_plate()
+        self.gui.update_overview()
+        
 
     def callback_insert(self):
         status = self.gui.get_cytomat_status()
@@ -652,15 +740,6 @@ class GUI_row():
         self.gui.busy(True)
         self.busy_row(True)
 
-        #Checking if the slot is assigned to a Plate 
-        if self.plate is None:
-            self.gui.create_insert_new_Plate(self.row_idx-1)
-            self.__root.wait_variable(self.gui.wait_for_submit)
-
-            if self.gui.submit == False:
-                self.gui.busy_v = False
-                self.gui.update_overview()
-                return
         
         self.gui.create_progress_window()
 
@@ -801,25 +880,32 @@ class GUI_row():
 
         self.gui.create_progress_window()
 
-        thread_messurement = threading.Thread(target=self.messurement)
-        thread_messurement.daemon = True
-        thread_messurement.start()
+        try: 
+            thread_messurement = threading.Thread(target=self.messurement)
+            thread_messurement.daemon = True
+            thread_messurement.start()
 
-        self.gui.check_status_queue()
-        self.gui.close_progress_window()
+            self.gui.check_status_queue()
+            self.gui.close_progress_window()
 
-        thread_messurement.join()
+            thread_messurement.join()
 
-        if self.gui.get_interrupted() is True:
-
-            self.gui.set_interrupted(False)
-            self.gui.reinitialize_plate_handler_window()
-            self.__root.wait_variable(self.gui.done)
-
-        self.gui.busy_v = False
-        self.gui.update_overview()
-               
+            if self.gui.get_interrupted() is True:
             
+                self.gui.set_interrupted(False)
+
+                self.gui.reinitialize_plate_handler_window()
+                self.__root.wait_variable(self.gui.done)
+                
+            self.__DB.write_log(time_stamp=datetime.now, action= '', plate_id=self.plate)
+        except:
+            self.__DB.write_log(time_stamp= datetime.now(), action='', plate_id=self.plate)
+
+        finally:
+
+            self.gui.busy_v = False
+            self.gui.update_overview()
+                   
     def mediachange(self):
         liste_cmd = [lambda: print("1"), lambda: print("2"), lambda: print("3"), lambda: print("4"), lambda: print("5")]
         print('call mediachange')
@@ -855,6 +941,9 @@ class GUI_row():
         """liste_cmd = [lambda: print("6"), lambda: print("7")]
         print('call inject')"""
 
+    def delete_plate(self):
+        self.__DB.delete_plate(int(self.row_idx-1))
+        print('deleted')
         
 
 #gui = GUI()
