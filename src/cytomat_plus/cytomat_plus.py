@@ -26,8 +26,6 @@ class CytomatPlus(Cytomat):
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
         self.__interrupted = False
         self.__mutex = threading.Lock()
-        self.__info_dict = {"interrupted": False, "updated": False, "done": False, "current_idx": 0, "total": 0 , "current_cmd":""} #Queue Dictionary
-        self.__status_queue = Queue()
         self.__status_queue.put(self.__info_dict)
         #self.scanner = BarcodeScanner("COM3")
 
@@ -40,7 +38,7 @@ class CytomatPlus(Cytomat):
                 raise TimeoutError(f"Device still busy after {max_time} seconds")
             time.sleep(poll_intervall)
             status = self.overview_status
-                 
+                  
             
 
 
@@ -51,33 +49,25 @@ class CytomatPlus(Cytomat):
         if not isinstance(command_list, list):
             command_list = [command_list]
 
-
+        status = self.get_status_from_status_queue()
 
         for idx, command in enumerate(command_list):
 
-
-
-            status = self.get_status_from_status_queue()
-
             if status.get("interrupted") is True:
-                self.interrupt()
+                self.interrupt(status)
                 return
-            else:
-                self.wait_until_not_busy(timeout, poll_interval)
+ 
+            self.wait_until_not_busy(timeout, poll_interval)
+            self.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
+            command()
+            self.wait_until_not_busy(timeout, poll_interval)
 
-                self.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
-                
-                command()
-                self.wait_until_not_busy(timeout, poll_interval)
-
-                time.sleep(2)
+            time.sleep(2)
 
         self.update_status_queue(done = True)
 
-    def interrupt(self):
-        #self.__interrupted = True
-        print("the Cytomat has been Interrupted")
-        self.update_status_queue()
+    def interrupt(self, status):
+         
         
   
 
@@ -92,7 +82,11 @@ class CytomatPlus(Cytomat):
             infos['updated'] = updated
 
             self.__status_queue.put(infos)
-
+    def create_status_queue(self): 
+        info_dict = {"interrupted": False, "updated": False, "done": False, "current_idx": 0, "total": 0 , "current_cmd":""} #Queue Dictionary
+        status_queue = Queue() 
+        status_queue.put_nowait(info_dict)
+        return status_queue
 
     def get_status_queue(self):
         return self.__status_queue
