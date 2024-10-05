@@ -1,4 +1,5 @@
 from ast import Raise
+from operator import invert
 import sys
 import time
 import os
@@ -92,6 +93,7 @@ class PlateHandlerPlus(PlateHandler):
         ]
         return command_list
 
+
     def get_plate_do_messurement_bring_bag_plate(self, slot_a: int, slot_b:int) -> list[OverviewStatus]:
         command_list :list[OverviewStatus]
         command_list = [
@@ -102,6 +104,17 @@ class PlateHandlerPlus(PlateHandler):
             lambda: self.move_plate_from_handler_to_slot(slot_a)
             ]
         return command_list
+
+    def get_plate_do_messurement_bring_bag_plate_inverted(self, slot_a: int, slot_b:int)->list[OverviewStatus]:
+            command_list = [
+                lambda: self.move_plate_from_slot_to_handler(slot_a),
+                lambda: self.move_plate_from_handler_to_slot(slot_b),
+                lambda: time.sleep(0.1),
+                lambda: self.move_plate_from_slot_to_handler(slot_b),
+                lambda: self.move_plate_from_handler_to_slot(slot_a)
+                ]
+            return command_list
+
 
     def move_plate_from_slot_a_to_slot_b(self, slot_a: int, slot_b:int):
         command_list :list[OverviewStatus]
@@ -128,9 +141,33 @@ class PlateHandlerPlus(PlateHandler):
     def test2(self, slot: int)-> list[OverviewStatus]:
         print(slot)
         command_list: list[OverviewStatus]
-        
+
+
         command_list = [
             lambda: self.rotate_handler_to_slot(slot),
             lambda: self.move_handler_below_slot_height(slot)]
-        
         return command_list
+
+
+    def test3(self) -> list[OverviewStatus]:
+        command_list: list[OverviewStatus]
+        command_list = [
+            lambda: print(1),
+            lambda: print(2),
+            lambda: print(3),
+            lambda: print(4),
+            lambda: print(5),
+            lambda: print(6)]
+
+        return command_list
+
+    def test3_inverted(self):
+            command_list = [
+                lambda: print(6),
+                lambda: print(5),
+                lambda: print(4),
+                lambda: print(3),
+                lambda: print(2),
+                lambda: print(1)]
+
+            return command_list

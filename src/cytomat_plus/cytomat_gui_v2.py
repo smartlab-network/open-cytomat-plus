@@ -7,6 +7,7 @@ from datetime import datetime
 from tkinter import *
 from tkinter.ttk import Progressbar
 from datetime import datetime
+from webbrowser import get
 
 import cytomat
 from cytomat import status
@@ -352,18 +353,37 @@ class GUI():
     """
 
     def check_status_queue(self):
-
-        if self.__interrupted is True:
-            self.update_status_queue(interrupted = True)
-            self.cerate_interrupt_window()
-            return
-        
+        #should def not happen
         if self.__status_queue.empty() is True:
             print("Queue Emtpy")
             #TODO wirte Error handling
-            pass
+            return
 
         status = self.__status_queue.get_conntent()
+
+        if self.__interrupted is True:
+            self.__status_queue.update_status_queue(interrupted=True)
+
+            #The next operation for cytomat execute is chosen in interrupt window
+            self.cerate_interrupt_window()
+
+            #waits untill a button has been pressed
+            self.__root.wait_variable(self.__interrupt_window_submit)
+            
+            interrupt_statements = status["interrupt_statements"]
+
+            match self.__interrupt_window_return:
+                case 'get_back':
+                    pass
+
+                case 'continue':
+                    pass
+
+                case 'reinitialize':
+                    pass
+
+                case _:
+                    pass
 
         if status.get('done') is True:
             self.update_progressbar(100)
@@ -388,22 +408,7 @@ class GUI():
         time.sleep(0.5)
         self.check_status_queue()
 
-    def update_status_queue(self, interrupted: bool = None, current_idx: int = None, total: int = None, current_cmd: str = None , Done: bool = None, updated: bool = None):         #only allowed to get arguments of the info dict
-        with self.__mutex:
-            infos = self.__status_queue.get_nowait()
-            infos['interrupted'] = interrupted
-            infos['current_idx'] = current_idx
-            infos['total'] = total
-            infos['current_cmd'] = current_cmd
-            infos['done'] = Done
-            infos['updated'] = updated
 
-            self.__status_queue.put(infos)
-            #print(infos)
-
-    def clear_queue(self):
-        if self.__status_queue.empty() is False:
-            self.update_status_queue()
 
     """
     Creates a window to Initialize the Plate handler of the Cytomat after an command has been interrupted 
@@ -413,13 +418,13 @@ class GUI():
         self.__reboot_window.title("Interrupt window")
         self.__reboot_window.geometry("400x300+400+400")
         
-        self.done = IntVar()
+        self.__interrupt_window_submit = IntVar()
         
 
         #self.__reboot_window.overrideredirect(True)
 
-        self.cyto_init_btn = Button(self.__reboot_window, bg = 'red', text="Re-Init Cytomat PH", command = self.callback_cyto_init_btn, relief='solid', font=('Helvetica', 16))
-        self.cyto_init_btn.pack(expand=True, fill='both')
+        self.__cyto_init_btn = Button(self.__reboot_window, bg = 'red', text="Re-Init Cytomat PH", command = self.callback_cyto_init_btn, relief='solid', font=('Helvetica', 16))
+        self.__cyto_init_btn.pack(expand=True, fill='both')
 
         self.__continue_btn = Button(self.__reboot_window, text="Continue the current command", command = self.callback_continue_btn, font =('Helvetica', 16))
         self.__continue_btn.pack(expand=True, fill='both')
@@ -431,44 +436,18 @@ class GUI():
         self.__reboot_window.update()
         self.__reboot_window.update_idletasks()
 
+
     def callback_get_back_btn(self):
-        self.get_back()
+        self.__interrupt_window_return = 'get_back'
+        self.__interrupt_window_submit.set(1)
 
     def callback_cyto_init_btn(self):
-
-        self.cyto_init_btn.config(state = DISABLED)
-
-        thread_init = threading.Thread(target=self.cyto_init)
-        thread_init.start()
-        
-        thread_init.join()
-       
-        self.cyto_init_btn.destroy()
-
-        done_label = Label(self.__reboot_window, text="The Cytomat has been Re-initialized", font=('Helvetica', 20))
-        done_label.pack(expand = True, fill = 'both')
-        self.__reboot_window.update()
-
-        time.sleep(1)
-
-        self.close_cyto_init()
-        self.done.set(0)
+        self.__interrupt_window_return = 'reinitialize'
+        self.__interrupt_window_submit.set(1)
 
     def callback_continue_btn(self):
-        self.continue_()
-
-    def get_back(self):
-        pass
-
-    def continue_(self):
-        pass
-
-    def cyto_init(self):
-        self.__cytomat.execute(lambda: self.__cytomat.plate_handler.initialize(), timeout=30)
-
-    def close_cyto_init(self):
-        self.__reboot_window.destroy()
-
+        self.__interrupt_window_return = 'continue'
+        self.__interrupt_window_submit.set(1)        
 
     """
     """
@@ -495,7 +474,7 @@ class GUI_row():
         self.gui: GUI = gui
         self.__DB = DB
 
-        self.row_idx=row_idx
+        self.row_idx = row_idx
         self.slot = self.__DB.slot(self.row_idx-1)
         self.role = self.__DB.role(self.row_idx-1)
         self.plate = self.__DB.plate(self.row_idx-1)
@@ -573,6 +552,7 @@ class GUI_row():
         bg_right =      command_map['color_right']
         text_right =    command_map['text_right']
         state_right =   command_map['state_right']
+        
 
         self.__btn_media = Button(self.__root, text = text_left, bg = bg_left, command= cmd_left, state = state_left, font=('Helvetica', 14))
         self.__btn_eject = Button(self.__root, text = text_middle, bg = bg_middle, command = cmd_middle, state = state_middle, font=('Helvetica', 14))

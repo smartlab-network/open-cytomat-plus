@@ -67,7 +67,7 @@ class CytomatPlus(Cytomat):
         self.update_status_queue(done = True)
 
     def interrupt(self, status):
-         
+        print("interrupted") 
         
   
 

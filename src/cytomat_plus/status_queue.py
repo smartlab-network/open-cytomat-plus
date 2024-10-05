@@ -8,22 +8,27 @@ class StatusQueue():
     def __init__(self):
         self.__status_queue = Queue()
         #Generall form of the Queue dictionary 
-        self.mutex = Lock() 
+        self.mutex = Lock()
+
         self.status_dict_init = {   "interrupted": False,
                                     "updated": False,
                                     "done": False,
                                     "current_idx": 0,   
                                     "total": 0 ,
-                                    "current_cmd":""}
+                                    "current_cmd":"",
+                                    "mother_function": None,
+                                    "inversive_funktion": None}
         
         self.__status_queue.put(self.status_dict_init.copy())
 
     def update_status_queue(self,   interrupted: bool = None,
-                                    current_idx: int = None, 
-                                    total: int = None, 
-                                    current_cmd: str = None , 
-                                    done: bool = None, 
-                                    updated: bool = None):
+                                    updated: bool = None,
+                                    done: bool = None,
+                                    current_idx: int = None,
+                                    total: int = None,
+                                    current_cmd: str = None,
+                                    mother_function = None,
+                                    inversive_function = None):
         
         #Setting a lock, so only one thread at the time can manipulate the Queue 
         with self.mutex:
