@@ -308,7 +308,7 @@ class GUI():
         self.__progress_window = Toplevel(master = self.__root)
         self.__progress_window.geometry("800x200+400+400")
         self.__progress_window.title("Progress window")
-        self.__progress_window.overrideredirect(True)
+        #self.__progress_window.overrideredirect(True)
 
         self.create_progressbar()
         self.create_status_label()
@@ -367,12 +367,12 @@ class GUI():
             self.__status_queue.update_status_queue(pause=True)
 
             #The next operation for cytomat execute is chosen in interrupt window
-            self.cerate_interrupt_window()
+            self.create_interrupt_window()
 
             #waits untill a button has been pressed
             self.__root.wait_variable(self.__interrupt_window_submit)
 
-            match self.__interrupt_window_return:
+            match self.interrupt_window_return:
                 case "continue":
                     pass
 
@@ -395,6 +395,7 @@ class GUI():
                     return
 
             self.__status_queue.update_status_queue(pause=False)
+            self.__pause = False
 
         if status.get('done') is True:
             self.update_progressbar(100)
@@ -421,7 +422,7 @@ class GUI():
     """
     Creates a window to Initialize the Plate handler of the Cytomat after an command has been interrupted 
     """
-    def creeate_interrupt_window(self):
+    def create_interrupt_window(self):
         self.__reboot_window = Toplevel(master = self.__root)
         self.__reboot_window.title("Interrupt window")
         self.__reboot_window.geometry("600x350+400+400")

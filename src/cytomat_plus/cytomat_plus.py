@@ -60,7 +60,7 @@ class CytomatPlus(Cytomat):
             if status.get("pause") is True:
                 self.wait_for_queue_to_update()
                 #The opptions are continue, reverse and initialize, in the 2. and 3. case "interrupt"is set to True
-                if self.__status_queue.get_content("interrupt") is True:
+                if self.__status_queue.get_content().get("interrupt") is True:
                     return
  
             self.wait_until_not_busy(timeout, poll_interval)
@@ -71,6 +71,10 @@ class CytomatPlus(Cytomat):
             time.sleep(2)
 
         self.__status_queue.update_status_queue(done = True)
+
+    def wait_for_queue_to_update(self):
+        while self.__status_queue.get_content().get('pause') is True:
+            time.sleep(0.1)
 
     def interrupt(self, status):
         print("interrupted") 
