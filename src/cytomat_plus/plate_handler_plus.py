@@ -105,7 +105,7 @@ class PlateHandlerPlus(PlateHandler):
             ]
         return command_list
 
-    def get_plate_do_messurement_bring_bag_plate_inverted(self, slot_a: int, slot_b:int)->list[OverviewStatus]:
+    def inverted_get_plate_do_messurement_bring_bag_plate(self, slot_a: int, slot_b:int)->list[OverviewStatus]:
             command_list = [
                 lambda: self.move_plate_from_slot_to_handler(slot_a),
                 lambda: self.move_plate_from_handler_to_slot(slot_b),
@@ -115,6 +115,12 @@ class PlateHandlerPlus(PlateHandler):
                 ]
             return command_list
 
+
+    def move_plate_from_transfer_station_to_slot_v2(self):
+        pass
+
+    def inverted_move_plate_from_transfer_station_to_slot_v2(self):
+        pass
 
     def move_plate_from_slot_a_to_slot_b(self, slot_a: int, slot_b:int):
         command_list :list[OverviewStatus]
@@ -137,17 +143,6 @@ class PlateHandlerPlus(PlateHandler):
             lambda: self.open_transfer_door(),
             lambda: self.close_transfer_door()]
         return command_list
-    
-    def test2(self, slot: int)-> list[OverviewStatus]:
-        print(slot)
-        command_list: list[OverviewStatus]
-
-
-        command_list = [
-            lambda: self.rotate_handler_to_slot(slot),
-            lambda: self.move_handler_below_slot_height(slot)]
-        return command_list
-
 
     def test3(self) -> list[OverviewStatus]:
         command_list: list[OverviewStatus]

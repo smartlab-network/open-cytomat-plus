@@ -13,6 +13,7 @@ class StatusQueue():
         self.status_dict_init = {   "interrupted": False,
                                     "updated": False,
                                     "done": False,
+                                    "pause": False,
                                     "current_idx": 0,   
                                     "total": 0 ,
                                     "current_cmd":"",
@@ -24,6 +25,7 @@ class StatusQueue():
     def update_status_queue(self,   interrupted: bool = None,
                                     updated: bool = None,
                                     done: bool = None,
+                                    pause: bool = None,
                                     current_idx: int = None,
                                     total: int = None,
                                     current_cmd: str = None,
@@ -42,8 +44,17 @@ class StatusQueue():
     def get_status_queue(self):
         return self.__status_queue
     
-    def get_conntent(self)->dict:
+    def get_content(self)->dict:
         with self.mutex:
             status = self.__status_queue.get_nowait()
             self.__status_queue.put_nowait(status)
         return status
+
+    def set_initial_queue_conditions(self):
+        self.update_status_queue(self.status_dict_init.copy())
+
+    def status_queue_empty(self):
+        if self.__status_queue.empty():
+            return True
+        else:
+            return False

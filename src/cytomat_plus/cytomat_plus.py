@@ -7,8 +7,9 @@ sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from inspect import signature
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
+from.status_queue import StatusQueue
 from .plate_handler_plus import PlateHandlerPlus
-from queue import Queue
+from queue import Queue, Empty
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
 #from .cytomat_gui_v2 import GUI
@@ -19,14 +20,14 @@ import time
 class CytomatPlus(Cytomat):
     
     plate_handler: PlateHandlerPlus
-    status_queue: Queue
+    __status_queue: StatusQueue
     
-    def __init__(self, serial_port: str):
+    def __init__(self, serial_port: str, status_queue):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
         self.__interrupted = False
-        self.__mutex = threading.Lock()
-        self.__status_queue.put(self.__info_dict)
+        self.__status_queue = status_queue
+        print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
 
     def wait_until_not_busy(self, timeout:float  = 10, poll_intervall: float = 0.05):
@@ -39,67 +40,40 @@ class CytomatPlus(Cytomat):
             time.sleep(poll_intervall)
             status = self.overview_status
                   
-            
-
-
     """
     Queue Dictionary: {"current_idx": int, "total": int, "current_cmd": str, "updated": bool, "interrupted": bool, "Done?": bool}
     """
     def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5)-> OverviewStatus:
+        print("execute")
         if not isinstance(command_list, list):
             command_list = [command_list]
-
-        status = self.get_status_from_status_queue()
+        #TODO write error handling
+        try:
+            status = self.__status_queue.get_content()
+            print(f"the status is: {status}")
+        except Empty:
+            pass
 
         for idx, command in enumerate(command_list):
 
-            if status.get("interrupted") is True:
-                self.interrupt(status)
-                return
+            #GUI acction: when the pause button is pressed, in the progress window, the pause flag is set to True, untill a new Button is Pressed in the Interrupt window
+            if status.get("pause") is True:
+                self.wait_for_queue_to_update()
+                #The opptions are continue, reverse and initialize, in the 2. and 3. case "interrupt"is set to True
+                if self.__status_queue.get_content("interrupt") is True:
+                    return
  
             self.wait_until_not_busy(timeout, poll_interval)
-            self.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
+            self.__status_queue.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
             command()
             self.wait_until_not_busy(timeout, poll_interval)
 
             time.sleep(2)
 
-        self.update_status_queue(done = True)
+        self.__status_queue.update_status_queue(done = True)
 
     def interrupt(self, status):
         print("interrupted") 
-        
-  
-
-    def update_status_queue(self, interrupted: bool = None, current_idx: int = None, total: int = None, current_cmd: str = None , done: bool = None, updated: bool = None):         #only allowed to get arguments of the info dict
-        with self.__mutex:
-            infos = self.__status_queue.get_nowait()
-            infos['interrupted'] = interrupted
-            infos['current_idx'] = current_idx
-            infos['total'] = total
-            infos['current_cmd'] = current_cmd
-            infos['done'] = done
-            infos['updated'] = updated
-
-            self.__status_queue.put(infos)
-    def create_status_queue(self): 
-        info_dict = {"interrupted": False, "updated": False, "done": False, "current_idx": 0, "total": 0 , "current_cmd":""} #Queue Dictionary
-        status_queue = Queue() 
-        status_queue.put_nowait(info_dict)
-        return status_queue
-
-    def get_status_queue(self):
-        return self.__status_queue
-    
-    def get_status(self):
-        status = self.overview_status
-        return status
-
-    def get_status_from_status_queue(self):
-        with self.__mutex:
-            status = self.__status_queue.get_nowait()
-            self.__status_queue.put(status)
-        return status
 
     def set_interrupted(self, status_bool):
         self.__interrupted = status_bool
@@ -110,5 +84,5 @@ class CytomatPlus(Cytomat):
     def read_barcode(self):
         self.scanner.query_for_codes()
 
-    def get_mutex(self):
-        return self.__mutex
+    def get_status(self):
+        return self.overview_status
