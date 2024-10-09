@@ -7,18 +7,16 @@ class StatusQueue():
 
     def __init__(self):
         self.__status_queue = Queue()
-        #Generall form of the Queue dictionary 
-        self.mutex = Lock()
+        self.__mutex = Lock()
 
+        #Generall form of the Queue dictionary 
         self.status_dict_init = {   "interrupted": False,
                                     "updated": False,
                                     "done": False,
                                     "pause": False,
                                     "current_idx": 0,   
                                     "total": 0 ,
-                                    "current_cmd":"",
-                                    "mother_function": None,
-                                    "inversive_funktion": None}
+                                    "current_cmd":""}
         
         self.__status_queue.put(self.status_dict_init.copy())
 
@@ -28,12 +26,10 @@ class StatusQueue():
                                     pause: bool = None,
                                     current_idx: int = None,
                                     total: int = None,
-                                    current_cmd: str = None,
-                                    mother_function = None,
-                                    inversive_function = None):
+                                    current_cmd: str = None):
         
         #Setting a lock, so only one thread at the time can manipulate the Queue 
-        with self.mutex:
+        with self.__mutex:
             status = self.__status_queue.get_nowait()
             for key, value in locals().items():
                 if value is not None:
@@ -45,13 +41,15 @@ class StatusQueue():
         return self.__status_queue
     
     def get_content(self)->dict:
-        with self.mutex:
+        with self.__mutex:
             status = self.__status_queue.get_nowait()
             self.__status_queue.put_nowait(status)
         return status
 
     def set_initial_queue_conditions(self):
-        self.update_status_queue(self.status_dict_init.copy())
+        with self.__mutex:
+            self.__status_queue.get_nowait()
+            self.__status_queue.put_nowait(self.status_dict_init.copy())
 
     def status_queue_empty(self):
         if self.__status_queue.empty():

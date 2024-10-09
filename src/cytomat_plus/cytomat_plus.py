@@ -44,23 +44,23 @@ class CytomatPlus(Cytomat):
     Queue Dictionary: {"current_idx": int, "total": int, "current_cmd": str, "updated": bool, "interrupted": bool, "Done?": bool}
     """
     def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5)-> OverviewStatus:
-        print("execute")
         if not isinstance(command_list, list):
             command_list = [command_list]
-        #TODO write error handling
-        try:
-            status = self.__status_queue.get_content()
-            print(f"the status is: {status}")
-        except Empty:
-            pass
 
         for idx, command in enumerate(command_list):
-
+            #TODO write error handling
+            try:
+                status = self.__status_queue.get_content()
+                print( f"52: the status is: {status}")
+            except Empty:
+                print("status is Empty")
+                return
             #GUI acction: when the pause button is pressed, in the progress window, the pause flag is set to True, untill a new Button is Pressed in the Interrupt window
             if status.get("pause") is True:
                 self.wait_for_queue_to_update()
                 #The opptions are continue, reverse and initialize, in the 2. and 3. case "interrupt"is set to True
-                if self.__status_queue.get_content().get("interrupt") is True:
+                if self.__status_queue.get_content().get("interrupted") is True:
+                    print("63: execute, state: interrupted = True")
                     return
  
             self.wait_until_not_busy(timeout, poll_interval)
@@ -75,6 +75,7 @@ class CytomatPlus(Cytomat):
     def wait_for_queue_to_update(self):
         while self.__status_queue.get_content().get('pause') is True:
             time.sleep(0.1)
+            print("waiting")
 
     def interrupt(self, status):
         print("interrupted") 

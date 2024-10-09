@@ -156,7 +156,7 @@ class PlateHandlerPlus(PlateHandler):
 
         return command_list
 
-    def test3_inverted(self):
+    def inverted_test3(self):
             command_list = [
                 lambda: print(6),
                 lambda: print(5),

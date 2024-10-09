@@ -1,4 +1,5 @@
 from ast import Raise
+from genericpath import exists
 from logging import raiseExceptions
 import sys 
 import threading 
@@ -145,7 +146,7 @@ class GUI():
     def create_insert_new_Plate(self, row_idx):
         self.__insert_window = Toplevel(master = self.__root)
         self.__insert_window.title("insert window")
-        self.__insert_window.geometry("1000x400")
+        self.__insert_window.geometry("1000x400+400+400")
 
         self.__insert_window.columnconfigure(0, weight=1)
         self.__insert_window.columnconfigure(1, weight=1)
@@ -168,9 +169,9 @@ class GUI():
         current_month = datetime.now().month
         current_day = datetime.now().day
 
-        self.year.set(str(current_year))
-        self.month.set(str(current_month))
-        self.day.set(str(current_day))
+        self.year.set(f"{current_year:02}")
+        self.month.set(f"{current_month:02}")
+        self.day.set(f"{current_day:02}")
         self.index_.set("a")
 
         year_label = Label(master = self.__insert_window, text= 'year', font = ('Helvetica', 14), relief='solid')
@@ -251,7 +252,7 @@ class GUI():
         else:
             new_year = curr_year - 1
 
-        self.year.set(str(new_year))
+        self.year.set(f"{new_year:02}")
 
     def month_change(self, p_o_m: int):
         curr_month = int(self.month.get())
@@ -265,7 +266,7 @@ class GUI():
 
         if new_month < 1:
             new_month = 12
-        self.month.set(str(new_month))
+        self.month.set(f"{new_month:02}")
 
     def day_change(self, p_o_m: int):
         curr_day = int(self.day.get())
@@ -280,7 +281,7 @@ class GUI():
         if new_day <1:
             new_day =31
 
-        self.day.set(str(new_day))
+        self.day.set(f"{new_day:02}")
         
     def idx_change(self, p_o_m: int):
         curr_index = self.index_.get()
@@ -331,6 +332,7 @@ class GUI():
 
     def pause_btn_callback(self):    #setting interrupted True so it can be updated in the Queue
         self.__pause = True
+        print("set .__pause to True")
 
     def get_interrupted(self):
         return self.__interrupted
@@ -346,24 +348,34 @@ class GUI():
         self.__status_label.config(text = text)
         self.__root.update()
 
+    def progress_window_exists(self):
+        return self.__progress_window.winfo_exists()
+
+
 
     """
     A loop with checks if the Queue, wich the main thread and the "Cytomat execute thread" are using to communicate,
     has been updated and then Updates the Progress window
     """
     def start_queue_checker(self):
-        pass
+        self.__status_queue.set_initial_queue_conditions()
+        self.check_status_queue()
+
+    def wait_for_queue_checker_to_end(self):
+        self.__queue_checker_thread.join()
 
     def check_status_queue(self):
+        print("361: queue counter")
         #should def not happen
         if self.__status_queue.status_queue_empty() is True:
             print("Queue Emtpy")
             #TODO wirte Error handling
             return
-
+        #self.__status_queue.update_status_queue(pause=True)
         status = self.__status_queue.get_content()
 
         if self.__pause is True:
+            self.__pause = False
             self.__status_queue.update_status_queue(pause=True)
 
             #The next operation for cytomat execute is chosen in interrupt window
@@ -379,15 +391,15 @@ class GUI():
                 case "get_back":
                     self.__status_queue.update_status_queue(pause=False, interrupted=True)
                     self.interrupt_state = ["get_back", status.get('current_idx')]
-                    time.sleep(0.5)#wait for the cytomat to read the updated status_queue, should be max 0.1 sec 
-                    self.__status_queue.set_initial_queue_conditions()
+                    #self.check_status_queue_end.set(1)
                     return
 
                 case "initialize":
-                    self.__status_queue.update_status_queue(pause=False, interrupted=True)
+                    self.status_queue.update_status_queue(pause=False, interrupted=True)
                     self.interrupt_state = ["initialize"]
-                    time.sleep(0.5)#wait for the cytomat to read the updated status_queue, should be max 0.1 sec
+                    time.sleep(0.2)#wait for the cytomat to read the updated status_queue, should be max 0.1 sec
                     self.__status_queue.set_initial_queue_conditions()
+                    #self.check_status_queue_end.set(1)
                     return
 
                 case _:
@@ -395,27 +407,31 @@ class GUI():
                     return
 
             self.__status_queue.update_status_queue(pause=False)
-            self.__pause = False
+            print("pause is False: 398")
 
         if status.get('done') is True:
-            self.update_progressbar(100)
-            self.update_status_label("Done")
-            self.update_status_queue(updated=False)
-            time.sleep(0.1)
             self.__status_queue.set_initial_queue_conditions()
+            print(f"420. initial settings: {self.__status_queue.get_content()}")
+
+            if self.progress_window_exists():
+                self.update_progressbar(100)
+                self.update_status_label("Done")
+            time.sleep(0.1)
             return
         
         if status.get('updated') is True:
+            self.__status_queue.update_status_queue(updated = False)
             current_idx = status.get('current_idx')
             total = status.get('total')
             current_cmd = status.get('current_cmd')
+            print(f"updated")
 
-            self.update_status_label(current_cmd)
-            print(current_idx/total)
-            self.update_progressbar((current_idx/total) * 100)
-            self.__status_queue.update_status_queue(updated = False)
+            if self.progress_window_exists():
+                self.update_status_label(current_cmd)
+                self.update_progressbar((current_idx/total) * 100)
 
         self.__progress_window.update()
+        #self.__status_queue.update_status_queue(pause=False)
         time.sleep(0.5)
         self.check_status_queue()
 
@@ -471,6 +487,9 @@ class GUI():
     def modifiy_display_label(self,text_):
         self.__display_action_label.config(text=text_)
         self.__display_interrupt_acction.update()
+
+    def destroy_display_interrupt(self):
+        self.__display_interrupt_acction.destroy()
 """
 Every row of the gui consists of an object of the GUI_row class, a 6 collumns of wich 3 are data and 3 commands
 """
@@ -535,7 +554,7 @@ class GUI_row():
 
             (True, True, False): {'cmd_left': None, 'state_left': 'disabled', 'color_left': 'white', 'text_left' :'mediachange',
                                     'cmd_middle': lambda: self.callback_insert(), 'state_middle': 'normal', 'color_middle': 'green', 'text_middle':'Insert',
-                                    'cmd_left': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
+                                    'cmd_right': None, 'state_right': 'disabled', 'color_right': 'white', 'text_right': 'FOC48'},
 
             (True, True, True): {'cmd_left': lambda: self.callback_mediachange(), 'state_left': 'normal', 'color_left': 'green', 'text_left' :'mediachange',
                                     'cmd_middle': None, 'state_middle': 'disabled', 'color_middle': 'grey', 'text_middle':'Insert',
@@ -656,12 +675,10 @@ class GUI_row():
 
         self.gui.create_insert_new_Plate(self.row_idx-1)
 
-        self.__root.wait_variabe(self.gui.wait_for_submit)
+        self.__root.wait_variable(self.gui.wait_for_submit)
         
-        if self.gui.submit == False:
-            self.gui.busy_v = False
-            self.gui.update_overview()
-            return
+        self.gui.busy_v = False
+        self.gui.update_overview()
 
         """
         Delete logics
@@ -677,7 +694,7 @@ class GUI_row():
         self.__submit_delete_wait = IntVar()
 
         self.__submit_delete_window = Toplevel(master=self.__root)
-        self.__submit_delete_window.geometry('600x350')
+        self.__submit_delete_window.geometry('600x350+400+400')
         self.__submit_delete_window.title("Submit Delete")
         self.__submit_delete_window.overrideredirect(True)
 
@@ -695,16 +712,17 @@ class GUI_row():
         if self.__submit_delete is True:
             self.delete_plate()
 
+        self.__submit_delete_window.destroy()
         self.gui.busy_v = False
         self.gui.update_overview()
 
     def submit_delete_callback(self):
         self.__submit_delete = True
-        self.__submit_delete_variable.set(1)
+        self.__submit_delete_wait.set(1)
 
     def cancel_delete(self):
         self.__submit_delete = False
-        self.__submit_delete_variable.set(1)
+        self.__submit_delete_wait.set(1)
 
     def delete_plate(self):
         self.__DB.delete_plate(int(self.row_idx-1))
@@ -749,7 +767,7 @@ class GUI_row():
 
         if self.gui.get_interrupted() is True:
             self.gui.display_interrupt_actions()
-
+            self.gui.set_interrupted(False)
             match self.gui.interrupt_state[0]:
                 case "initialize":
                     self.gui.modifiy_display_label(text_ = "Currently doning: Initializing plate handler")
@@ -767,8 +785,6 @@ class GUI_row():
                     pass
             
             self.__thread_interrupt.join()
-            self.gui.set_interrupted(False)
-
         else:
             self.__DB.update_occupied(self.row_idx-1, 1)
 
@@ -826,6 +842,7 @@ class GUI_row():
 
         if self.gui.get_interrupted() is True:
             self.gui.display_interrupt_actions()
+            self.gui.set_interrupted(False)
 
             match self.gui.interrupt_state[0]:
                 case "initialize":
@@ -836,8 +853,8 @@ class GUI_row():
 
                 case "get_back":
                     self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list = self.invert_insert_list(self.gui.interrupt_state[1])
-                    self.__thread_interrupt = threading.Thread(target = self.invert_insert_action, args=(modified_invert_list))
+                    modified_invert_list = self.invert_eject_list(self.gui.interrupt_state[1])
+                    self.__thread_interrupt = threading.Thread(target = self.invert_action, args=(modified_invert_list))
                     self.__thread_interrupt.daemon = True
                     self.__thread_interrupt.start()
                 case _: 
@@ -861,7 +878,7 @@ class GUI_row():
     def invert_eject_list(self, current_idx: int)->list:
         inverted_list = self.cy.plate_handler.inverted_move_plate_from_slot_to_transfer_station_v2(self.slot)
         modified_invert_list = []
-        for i in range(current_idx):
+        for i in range(current_idx+1):
             modified_invert_list.append(inverted_list[i])
 
         return modified_invert_list
@@ -893,13 +910,16 @@ class GUI_row():
         thread_media.daemon = True
         thread_media.start()
 
-        self.gui.check_status_queue()
+        #start_queue_checker()
+        self.gui.start_queue_checker()
+        print("closed progress window: 903")
         self.gui.close_progress_window()
 
         thread_media.join()
 
         if self.gui.get_interrupted() is True:
             self.gui.display_interrupt_actions()
+            self.gui.set_interrupted(False)
 
             match self.gui.interrupt_state[0]:
                 case "initialize":
@@ -910,14 +930,16 @@ class GUI_row():
 
                 case "get_back":
                     self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list = self.invert_insert_list(self.gui.interrupt_state[1])
-                    self.__thread_interrupt = threading.Thread(target = self.invert_insert_action, args=(modified_invert_list))
+                    modified_invert_list = self.invert_mediachange_list(self.gui.interrupt_state[1])
+                    self.__thread_interrupt = threading.Thread(target = self.invert_action, args=(modified_invert_list,))
                     self.__thread_interrupt.daemon = True
                     self.__thread_interrupt.start()
                 case _: 
                     pass
             
+            self.gui.start_queue_checker()
             self.__thread_interrupt.join()
+            self.gui.destroy_display_interrupt()
             self.gui.set_interrupted(False)
 
         self.gui.busy_v = False
@@ -929,7 +951,7 @@ class GUI_row():
     def invert_mediachange_list(self, current_idx):
         inverted_list = self.cy.plate_handler.inverted_test3()
         modified_invert_list = []
-        for i in range(current_idx):
+        for i in range(current_idx+1):
             modified_invert_list.append(inverted_list[i])
 
         return modified_invert_list
@@ -1007,5 +1029,5 @@ class GUI_row():
     def init_plate_handler(self):
         self.cy.execute(self.cy.plate_handler.initialize)
 
-    def invert_acction(self, todo_list):
+    def invert_action(self, todo_list):
         self.cy.execute(todo_list)
