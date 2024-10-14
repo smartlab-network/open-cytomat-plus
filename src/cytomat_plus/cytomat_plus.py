@@ -48,29 +48,22 @@ class CytomatPlus(Cytomat):
             command_list = [command_list]
 
         for idx, command in enumerate(command_list):
-            #TODO write error handling
-            try:
-                status = self.__status_queue.get_content()
-                print( f"52: the status is: {status}")
-            except Empty:
-                print("status is Empty")
-                return
-            #GUI acction: when the pause button is pressed, in the progress window, the pause flag is set to True, untill a new Button is Pressed in the Interrupt window
-            if status.get("pause") is True:
-                self.wait_for_queue_to_update()
-                #The opptions are continue, reverse and initialize, in the 2. and 3. case "interrupt"is set to True
-                if self.__status_queue.get_content().get("interrupted") is True:
-                    print("63: execute, state: interrupted = True")
-                    return
- 
+
             self.wait_until_not_busy(timeout, poll_interval)
             self.__status_queue.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
-            command()
-            self.wait_until_not_busy(timeout, poll_interval)
-
+            try:
+                command()
+            except:
+                print("Error handling")
+                return "Error"
+            finally:
+                self.wait_until_not_busy(timeout, poll_interval)
             time.sleep(2)
 
         self.__status_queue.update_status_queue(done = True)
+
+    def task_manager(self):
+        pass
 
     def wait_for_queue_to_update(self):
         while self.__status_queue.get_content().get('pause') is True:

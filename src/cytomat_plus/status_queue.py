@@ -1,6 +1,5 @@
 from queue import Empty, Queue
 from threading import Lock
-import time 
 
 class StatusQueue():
     __status_queue: Queue
@@ -10,13 +9,13 @@ class StatusQueue():
         self.__mutex = Lock()
 
         #Generall form of the Queue dictionary 
-        self.status_dict_init = {   "interrupted": False,
-                                    "updated": False,
-                                    "done": False,
-                                    "pause": False,
-                                    "current_idx": 0,   
-                                    "total": 0 ,
-                                    "current_cmd":""}
+        self.status_dict_init = {   'interrupted': False,
+                                    'updated': False,
+                                    'done': False,
+                                    'pause': False,
+                                    'current_idx': 0,   
+                                    'total': 0 ,
+                                    'current_cmd':''}
         
         self.__status_queue.put(self.status_dict_init.copy())
 
