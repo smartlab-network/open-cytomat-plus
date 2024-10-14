@@ -1,15 +1,13 @@
 import sys
-import threading
+import subprocess
 
 from cytomat import status
 #sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
-from inspect import signature
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
 from.status_queue import StatusQueue
 from .plate_handler_plus import PlateHandlerPlus
-from queue import Queue, Empty
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
 #from .cytomat_gui_v2 import GUI
@@ -22,11 +20,11 @@ class CytomatPlus(Cytomat):
     plate_handler: PlateHandlerPlus
     __status_queue: StatusQueue
     
-    def __init__(self, serial_port: str, status_queue):
+    def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
         self.__interrupted = False
-        self.__status_queue = status_queue
+        self.execute_error = None
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
 
@@ -47,38 +45,22 @@ class CytomatPlus(Cytomat):
         if not isinstance(command_list, list):
             command_list = [command_list]
 
-        for idx, command in enumerate(command_list):
-
+        for command in command_list:
             self.wait_until_not_busy(timeout, poll_interval)
-            self.__status_queue.update_status_queue(updated = True, current_idx = idx, total = len(command_list), current_cmd = command.__name__)
             try:
                 command()
-            except:
-                print("Error handling")
-                return "Error"
-            finally:
                 self.wait_until_not_busy(timeout, poll_interval)
-            time.sleep(2)
+            except Exception as e:
+                return e
 
-        self.__status_queue.update_status_queue(done = True)
+    def run_foc(self, plate: str, _timeout: int =180):
+        cmd_l = f'C:\\labhub\\Import\\FOC48.bat {plate}'
+        try:
+            process = subprocess.run(cmd_l, timeout=_timeout, shell = True)
+            print("done")
+        except subprocess.TimeoutExpired:
+            print(" timeout expired")
 
-    def task_manager(self):
-        pass
-
-    def wait_for_queue_to_update(self):
-        while self.__status_queue.get_content().get('pause') is True:
-            time.sleep(0.1)
-            print("waiting")
-
-    def interrupt(self, status):
-        print("interrupted") 
-
-    def set_interrupted(self, status_bool):
-        self.__interrupted = status_bool
-
-    def get_interrupted(self):
-        return self.__interrupted
-    
     def read_barcode(self):
         self.scanner.query_for_codes()
 

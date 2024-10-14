@@ -1,10 +1,12 @@
+from multiprocessing import process
 import sys 
 import threading 
-import subprocess
 import time
 from datetime import datetime
 from tkinter import *
 from tkinter.ttk import Progressbar
+
+import cytomat
 #from ws_barcode_scanner import BarcodeScanner
 #sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
 sys.path.insert(0,'C:\\labhub\\Repos\\smartlab-network\\open-cyomat\\src')
@@ -28,23 +30,23 @@ class GUI():
         #self.__root.attributes('-fullscreen', True)
 
         self.__status_queue = StatusQueue()
-        self.__cytomat = CytomatPlus(parameters.COM_port, self.__status_queue)
+        self.__cytomat = CytomatPlus(parameters.COM_port)
         self.__DB = DB()
 
         self.__interrupted: bool = False
         self.checker: bool = False
         self.busy_v: bool = False
         self.__pause: bool = False
-        self.check_if_transfer_occupied()
         self.__root.protocol('WM_DELETE_WINDOW', self.on_close)
         self.busy_row: int = None
+        self.check_if_transfer_occupied()
 
     def get_root(self):
         return self.__root
     
     #sets all of rows in state busy
     def set_busy_state(self, busy: bool):
-        for row in self.obj_list_rows:
+        for row in self.__list_of_row_objects:
             row.busy(busy)
 
     def get_cytomat_status(self):
@@ -60,12 +62,12 @@ class GUI():
 
     #every row in th gui consists of an object of the gui_row class
     def create_row_objects(self):
-        self.__list_og_row_obj = []
+        self.__list_of_row_objects = []
         data_db = self.__DB.get_SlotNumber_data()
 
         for row_idx in range(len(data_db)):
             row = GUI_row(row_idx+1, root=self.__root, gui = self, DB=self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker)
-            self.__list_og_row_obj.append(row)
+            self.__list_of_row_objects.append(row)
 
     #every row object is re initialzied
     def update_overview(self):
@@ -112,7 +114,7 @@ class GUI():
             self.checker = transfer_station_occupied
             self.update_overview()
 
-        self.after_id = self.__root.after(100, self.check_if_transfer_occupied)
+        self.after_id = self.__root.after(25, self.check_if_transfer_occupied)
     
     """
     It kills all the backround operations to close the main window properly without raising an error(just check_if_transfer_occupied)
@@ -302,11 +304,14 @@ class GUI():
         self.__pause_btn = Button(self.__progress_window, text="Pause", bg = 'red', command = self.pause_btn_callback)
         self.__pause_btn.grid(row = 0, column = 3, ipadx = 100, ipady = 50, pady = 20, padx=5)
 
+        self.__progress_window.update()
+
     def close_progress_window(self):
         self.__progress_window.destroy()
 
-    def pause_btn_callback(self):    #setting interrupted True so it can be updated in the Queue
+    def pause_btn_callback(self):
         self.__pause = True
+        self.create_interrupt_window()
         print("set .__pause to True")
 
     def get_interrupted(self):
@@ -337,76 +342,42 @@ class GUI():
     def wait_for_queue_checker_to_end(self):
         self.__queue_checker_thread.join()
 
-    def check_status_queue(self):
-        print("361: queue counter")
-        #should def not happen
-        if self.__status_queue.status_queue_empty() is True:
-            print("Queue Emtpy")
-            #TODO wirte Error handling
-            return
-        #self.__status_queue.update_status_queue(pause=True)
-        status = self.__status_queue.get_content()
+    #Gets a list of commands and gives them each to the Cytomat.execute, to execute them.
+    def task_manager(self, task_list)->bool:
+        print("task manager")
+        task_completed = None
+        for idx, command in enumerate(task_list):
+            self.current_idx = idx
+            if self.__pause is True:
+                self.__pause = False
+                self.__root.wait_variable(self.__interrupt_window_submit)
 
-        if self.__pause is True:
-            self.__pause = False
-            self.__status_queue.update_status_queue(pause=True)
+                if self.interrupt_state != 'continue':
+                    task_completed = False
+                    return print(task_completed)
 
-            #The next operation for cytomat execute is chosen in interrupt window
-            self.create_interrupt_window()
+            error = self.__cytomat.execute(command)
 
-            #waits untill a button has been pressed
-            self.__root.wait_variable(self.__interrupt_window_submit)
-
-            match self.interrupt_window_return:
-                case 'continue':
-                    pass
-
-                case 'get_back':
-                    self.__status_queue.update_status_queue(pause=False, interrupted=True)
-                    self.interrupt_state = ['get_back', status.get('current_idx')]
-                    #self.check_status_queue_end.set(1)
-                    return
-
-                case 'initialize':
-                    self.status_queue.update_status_queue(pause=False, interrupted=True)
-                    self.interrupt_state = ['initialize']
-                    time.sleep(0.2)#wait for the cytomat to read the updated status_queue, should be max 0.1 sec
-                    self.__status_queue.set_initial_queue_conditions()
-                    #self.check_status_queue_end.set(1)
-                    return
-
-                case _:
-                    self.__status_queue.set_initial_queue_conditions()
-                    return
-
-            self.__status_queue.update_status_queue(pause=False)
-            print("pause is False: 398")
-
-        if status.get('done') is True:
-            self.__status_queue.set_initial_queue_conditions()
-            print(f"420. initial settings: {self.__status_queue.get_content()}")
+            if error != None:
+                print(error)
+                print("error")
+                self.__cytomat.execute_error = None
+                self.error_handler(error)
+                return
 
             if self.is_progress_window_exists():
-                self.update_progressbar(100)
-                self.update_status_label("Done")
-            time.sleep(0.1)
-            return
-        
-        if status.get('updated') is True:
-            self.__status_queue.update_status_queue(updated = False)
-            current_idx = status.get('current_idx')
-            total = status.get('total')
-            current_cmd = status.get('current_cmd')
-            print(f"updated")
+                self.update_progressbar(idx/len(task_list) * 100)
+                self.update_status_label(command.__name__)
+                self.__progress_window.update()
+            time.sleep(1)
 
-            if self.is_progress_window_exists():
-                self.update_status_label(current_cmd)
-                self.update_progressbar((current_idx/total) * 100)
+        print("done")
+        task_completed = True
+        return print(task_completed)
 
-        self.__progress_window.update()
-        #self.__status_queue.update_status_queue(pause=False)
-        time.sleep(0.5)
-        self.check_status_queue()
+    def error_handler(self, error):
+        print(error)
+        self.error_raised = True
 
 
     """
@@ -433,19 +404,20 @@ class GUI():
         self.__reboot_window.update_idletasks()
 
     def callback_get_back_btn(self):
-        self.interrupt_window_return = 'get_back'
-        self.__interrupt_window_submit.set(1)
+        self.interrupt_state = ['get_back', self.current_idx]
         self.__interrupted = True
         self.__reboot_window.destroy()
+        self.__interrupt_window_submit.set(1)
 
     def callback_cyto_init_btn(self):
-        self.interrupt_window_return = 'reinitialize'
-        self.__interrupt_window_submit.set(1)
+        self.interrupt_state = ['reinitialize']
+
         self.__interrupted = True
         self.__reboot_window.destroy()
+        self.__interrupt_window_submit.set(1)
 
     def callback_continue_btn(self):
-        self.interrupt_window_return = 'continue'
+        self.interrupt_state = 'continue'
         self.__interrupt_window_submit.set(1)
         self.__reboot_window.destroy()
     """
@@ -528,8 +500,6 @@ class GUI_row():
         self.cyto_status = self.gui.get_cytomat_status()
         self.command_map = self.command_map_()
         self.create()
-        
-
 
     def create(self):
         if self.plate is None:
@@ -670,7 +640,7 @@ class GUI_row():
 
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
-        self.gui.busy(True)
+        self.gui.set_busy_state(True)
         self.busy_row(True)
 
         self.gui.create_insert_new_plate_window(self.row_idx-1)
@@ -728,40 +698,20 @@ class GUI_row():
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
 
-        self.gui.busy(True)
+        self.gui.set_busy_state(True)
         self.busy_row(True)
 
         self.gui.create_progress_window()
 
-        thread_eject = threading.Thread(target=self.insert)
-        thread_eject.daemon = True
-        thread_eject.start()
+        self.gui.task_manager([lambda: self.cy.plate_handler.move_plate_from_transfer_station_to_slot(self.slot)])
 
-        self.gui.check_status_queue()
         self.gui.close_progress_window()
-
-        thread_eject.join()
 
         if self.gui.get_interrupted() is True:
             self.gui.set_interrupted(False)
             self.gui.create_interrupt_actions_window()
-            match self.gui.interrupt_state[0]:
-                case 'initialize':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Initializing plate handler")
-                    self.__thread_interrupt = threading.Thread(target = self.init_plate_handler)
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
 
-                case 'get_back':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list = self.invert_insert_list(self.gui.interrupt_state[1])
-                    self.__thread_interrupt = threading.Thread(target = self.invert_action, args=(modified_invert_list))
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
-                case _: 
-                    pass
-            
-            self.__thread_interrupt.join()
+            self.choose_interrupt_action(key = 'insert')
         else:
             self.__DB.update_occupied(self.row_idx-1, 1)
 
@@ -803,43 +753,22 @@ class GUI_row():
 
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
-
         self.gui.set_busy_state(True)
         self.busy_row(True)
 
         self.gui.create_progress_window()
 
-        thread_eject = threading.Thread(target=self.eject)
-        thread_eject.daemon = True
-        thread_eject.start()
+        self.gui.task_manager(task_list = [lambda: self.cy.plate_handler.move_plate_from_slot_to_transfer_station(self.slot)])
 
-        self.gui.check_status_queue()
         self.gui.close_progress_window()
-
-        thread_eject.join()
 
         if self.gui.get_interrupted() is True:
             self.gui.create_interrupt_actions_window()
+
             self.gui.set_interrupted(False)
 
-            match self.gui.interrupt_state[0]:
-                case 'initialize':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Initializing plate handler")
-                    self.__thread_interrupt = threading.Thread(target = self.init_plate_handler)
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
-
-                case 'get_back':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list = self.invert_eject_list(self.gui.interrupt_state[1])
-                    self.__thread_interrupt = threading.Thread(target = self.invert_action, args=(modified_invert_list))
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
-                case _: 
-                    pass
-            
-            self.__thread_interrupt.join()
-            self.gui.set_interrupted(False)
+            self.choose_interrupt_action(key = 'eject')
+            self.gui.destroy_display_interrupt()
 
         else:
             self.__DB.update_occupied(self.row_idx-1, 0)    #TODO update in re_init_window 
@@ -879,53 +808,27 @@ class GUI_row():
 
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
-
         self.gui.set_busy_state(True)
         self.busy_row(True)
 
         self.gui.create_progress_window()
 
-        thread_media = threading.Thread(target=self.mediachange)
-        thread_media.daemon = True
-        thread_media.start()
-
-        #start_queue_checker()
-        self.gui.start_queue_checker()
+        self.gui.task_manager(task_list = self.cy.plate_handler.test3())
         self.gui.close_progress_window()
 
-        thread_media.join()
-
         if self.gui.get_interrupted() is True:
+            """if self.gui.error_raised:
+                print("Error raised")"""
+
             self.gui.set_interrupted(False)
             self.gui.create_interrupt_actions_window()
 
-            match self.gui.interrupt_state[0]:
-                case 'initialize':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Initializing plate handler")
-                    self.__thread_interrupt = threading.Thread(target = self.init_plate_handler)
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
-
-                case 'get_back':
-                    self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list = self.invert_mediachange_list(self.gui.interrupt_state[1])
-                    self.__thread_interrupt = threading.Thread(target = self.invert_action, args=(modified_invert_list,))
-                    self.__thread_interrupt.daemon = True
-                    self.__thread_interrupt.start()
-                case _: 
-                    pass
-            
-            self.gui.start_queue_checker()
-            self.__thread_interrupt.join()
+            self.choose_interrupt_action(key='mediachange')
             self.gui.destroy_display_interrupt()
-            self.gui.set_interrupted(False)
 
         self.gui.busy_v = False
         self.gui.busy_row = None
         self.gui.update_overview()
-
-    def mediachange(self):
-        self.cy.execute(self.cy.plate_handler.test3())
 
     def invert_mediachange_list(self, current_idx):
         inverted_list = self.cy.plate_handler.inverted_test3()
@@ -964,50 +867,45 @@ class GUI_row():
         self.busy_row(True)
 
         self.gui.create_progress_window()
+        self.gui.task_manager(self.messurement(slot=self.slot))
 
-        try: 
-            thread_messurement = threading.Thread(target=self.messurement)
-            thread_messurement.daemon = True
-            thread_messurement.start()
+        self.gui.close_progress_window()
 
-            self.gui.check_status_queue()
-            self.gui.close_progress_window()
-
-            thread_messurement.join()
-
-            if self.gui.get_interrupted() is True:
+        if self.gui.get_interrupted() is True:
             
-                self.gui.set_interrupted(False)
+            self.gui.set_interrupted(False)
 
-                self.gui.reinitialize_plate_handler_window()
-                self.__root.wait_variable(self.gui.done)
+            self.gui.reinitialize_plate_handler_window()
+            self.__root.wait_variable(self.gui.done)
                 
-            self.__DB.write_log(time_stamp=datetime.now, action= '', plate_id=self.plate)
-        except:
-            self.__DB.write_log(time_stamp= datetime.now(), action='', plate_id=self.plate)
-
-        finally:
-
+            self.__DB.write_log(time_stamp=datetime.now(), action= '', plate_id=self.plate)
+  
             self.gui.busy_v = False
             self.gui.busy_row = None
             self.gui.update_overview()
 
-    def messurement(self):
-        self.cy.execute(self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = self.slot, slot_b = 6))
-        self.run_foc()
-        self.cy.execute(self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = 6, slot_b = self.slot))
-
-    def run_foc(self, _timeout: int =180):
-        cmd_l = f'C:\\labhub\\Import\\FOC48.bat {self.plate}'
-        try:
-            process = subprocess.run(cmd_l, timeout=_timeout, shell = True)
-            print("done")
-        except subprocess.TimeoutExpired:
-            print(" timeout expired")
+    def messurement(self, slot):
+        command_list = [
+        lambda: self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = slot, slot_b = 6),
+        lambda: self.cy.run_foc(plate = self.plate),
+        lambda: self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = 6, slot_b = slot)]
+        return command_list
 
     def init_plate_handler(self):
         self.cy.execute(self.cy.plate_handler.initialize)
 
-    def invert_action(self, todo_list):
-        self.cy.execute(todo_list)
-            
+    def choose_interrupt_action(self, key):
+        command_mapping = {'mediachange': self.invert_mediachange_list,
+                           'eject': self.invert_eject_list,
+                           'insert': self.invert_insert_list}
+
+        match self.gui.interrupt_state[0]:
+                case 'initialize':
+                    self.gui.modifiy_display_label(text_ = "Currently doning: Initializing plate handler")
+                    self.gui.task_manager([self.init_plate_handler])
+                case 'get_back':
+                    self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
+                    modified_invert_list =  command_mapping[key](self.gui.interrupt_state[1]-1)
+                    self.gui.task_manager(task_list=modified_invert_list)
+                case _: 
+                    pass

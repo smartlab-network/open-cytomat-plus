@@ -134,6 +134,7 @@ class PlateHandlerPlus(PlateHandler):
             lambda: os.system(r'C:\labhub\Import\FOC48.bat')]
         return command_list 
 
+
     def test(self) -> list[OverviewStatus]:
         command_list: list[OverviewStatus]
         command_list = [
