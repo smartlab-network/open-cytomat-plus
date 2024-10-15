@@ -833,7 +833,7 @@ class GUI_row():
     def invert_mediachange_list(self, current_idx):
         inverted_list = self.cy.plate_handler.inverted_test3()
         modified_invert_list = []
-        for i in range(current_idx+1):
+        for i in range(current_idx):
             modified_invert_list.append(inverted_list[i])
 
         return modified_invert_list
@@ -858,16 +858,14 @@ class GUI_row():
         if self.cyto_status.shovel_occupied is True:
             print("shovel occupied")
             return
-
         
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
-
         self.gui.set_busy_state(True)
         self.busy_row(True)
 
         self.gui.create_progress_window()
-        self.gui.task_manager(self.messurement(slot=self.slot))
+        self.gui.task_manager(self.messurement())
 
         self.gui.close_progress_window()
 
@@ -875,21 +873,26 @@ class GUI_row():
             
             self.gui.set_interrupted(False)
 
-            self.gui.reinitialize_plate_handler_window()
-            self.__root.wait_variable(self.gui.done)
+            self.gui.create_interrupt_actions_window()
+            self.choose_interrupt_action(key='measurement')
+            self.gui.destroy_display_interrupt()
                 
-            self.__DB.write_log(time_stamp=datetime.now(), action= '', plate_id=self.plate)
+            """self.__DB.write_log(time_stamp = datetime.now(), action= '', plate_id=self.plate)"""
   
-            self.gui.busy_v = False
-            self.gui.busy_row = None
-            self.gui.update_overview()
+        self.gui.busy_v = False
+        self.gui.busy_row = None
+        self.gui.update_overview()
 
-    def messurement(self, slot):
-        command_list = [
-        lambda: self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = slot, slot_b = 6),
-        lambda: self.cy.run_foc(plate = self.plate),
-        lambda: self.cy.plate_handler.move_plate_from_slot_a_to_slot_b(slot_a = 6, slot_b = slot)]
-        return command_list
+    def messurement(self):
+        return self.cy.plate_handler.get_plate_do_measurement_bring_back_plate(plate = self.plate, slot_a = self.slot)
+
+    def invert_measurement_list(self, current_idx):
+        inverted_list = self.cy.plate_handler.inverted_get_plate_do_measurement_bring_back_plate(slot_a = self.slot)
+        modified_invert_list = []
+        for i in range(current_idx):
+            modified_invert_list.append(inverted_list[i])
+
+        return modified_invert_list
 
     def init_plate_handler(self):
         self.cy.execute(self.cy.plate_handler.initialize)
@@ -897,7 +900,8 @@ class GUI_row():
     def choose_interrupt_action(self, key):
         command_mapping = {'mediachange': self.invert_mediachange_list,
                            'eject': self.invert_eject_list,
-                           'insert': self.invert_insert_list}
+                           'insert': self.invert_insert_list,
+                           'measurement': self.invert_measurement_list}
 
         match self.gui.interrupt_state[0]:
                 case 'initialize':
@@ -905,7 +909,7 @@ class GUI_row():
                     self.gui.task_manager([self.init_plate_handler])
                 case 'get_back':
                     self.gui.modifiy_display_label(text_ = "Currently doning: Reversing the acction")
-                    modified_invert_list =  command_mapping[key](self.gui.interrupt_state[1]-1)
+                    modified_invert_list = command_mapping[key](self.gui.interrupt_state[1])
                     self.gui.task_manager(task_list=modified_invert_list)
                 case _: 
                     pass

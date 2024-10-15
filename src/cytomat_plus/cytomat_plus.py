@@ -53,13 +53,6 @@ class CytomatPlus(Cytomat):
             except Exception as e:
                 return e
 
-    def run_foc(self, plate: str, _timeout: int =180):
-        cmd_l = f'C:\\labhub\\Import\\FOC48.bat {plate}'
-        try:
-            process = subprocess.run(cmd_l, timeout=_timeout, shell = True)
-            print("done")
-        except subprocess.TimeoutExpired:
-            print(" timeout expired")
 
     def read_barcode(self):
         self.scanner.query_for_codes()
