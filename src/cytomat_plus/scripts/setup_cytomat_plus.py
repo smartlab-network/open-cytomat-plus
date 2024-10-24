@@ -1,14 +1,32 @@
 import shutil
 import os
+import sys
 from pathlib import Path
 
 def get_config_dir():
     return Path.home() / 'AppData' / 'Local' / 'Cytomat'
 
+def get_sample_path():
+    if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
+        print("check")
+        base_path = Path(sys._MEIPASS)
+        temp_dir = Path(sys._MEIPASS)
+        print(f"Inhalt des temporären Verzeichnisses: {temp_dir}")
+        for item in temp_dir.iterdir():
+            print(item)
+
+    else:
+        base_path = Path(__file__).parent.parent
+
+    sample_config_file = base_path / "sample_slots.db"
+    return sample_config_file
+
 def setupt_config_dir():
     config_dir = get_config_dir()
     db_file = config_dir / 'slots.db'
-    sample_db_file = Path(__file__).parent / 'sample_slots.db'
+    sample_db_file = get_sample_path()
+
+    print(f'sample file dir: {sample_db_file}')
 
     try: 
         if not config_dir.exists():
