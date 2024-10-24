@@ -1,11 +1,9 @@
-import subprocess
-import sys
-sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
-sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
-import time
+from cytomat.scripts import setup_cytomat
+from cytomat_plus.scripts import setup_cytomat_plus
 from cytomat_plus.cytomat_gui_v2 import GUI
 
-
+setup_cytomat.post_install()
+setup_cytomat_plus.post_install()
 
 gui = GUI()
 

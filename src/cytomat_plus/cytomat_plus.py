@@ -1,16 +1,11 @@
-import sys
-import subprocess
-
 from cytomat import status
-#sys.path.insert(0,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
-sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
+
 from.status_queue import StatusQueue
 from .plate_handler_plus import PlateHandlerPlus
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
-#from .cytomat_gui_v2 import GUI
 import time
 
 

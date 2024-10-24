@@ -2,8 +2,6 @@ import subprocess
 import sys
 import time
 import os
-from tkinter import COMMAND
-sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat\\src")
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus
 from cytomat.serial_port import SerialPort
@@ -151,11 +149,12 @@ class PlateHandlerPlus(PlateHandler):
 
     def run_foc(self, plate, _timeout: int =180):
         cmd_l = f'C:\\labhub\\Import\\FOC48.bat {plate}'
+        
         try:
             process = subprocess.run(cmd_l, timeout=_timeout, shell = True)
             print("done")
-        except subprocess.TimeoutExpired:
 
+        except subprocess.TimeoutExpired:
             print(" timeout expired")
 
 

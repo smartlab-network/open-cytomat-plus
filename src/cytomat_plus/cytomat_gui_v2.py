@@ -1,16 +1,7 @@
-from multiprocessing import process
-import sys 
-import threading 
 import time
 from datetime import datetime
 from tkinter import *
 from tkinter.ttk import Progressbar
-
-import cytomat
-#from ws_barcode_scanner import BarcodeScanner
-#sys.path.insert(1,"C:\\labhub\\Repos\\smartlab-network\\open-cytomat-plus\\src")
-sys.path.insert(0,'C:\\labhub\\Repos\\smartlab-network\\open-cyomat\\src')
-
 from .status_queue import StatusQueue
 from .db import DB
 from .cytomat_plus import CytomatPlus
