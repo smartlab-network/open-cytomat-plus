@@ -396,3 +396,7 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+/src/cytomat_plus/sample_slots.db-shm
+/src/cytomat_plus/sample_slots.db-wal
+*.db-shm
+*.db-wal
