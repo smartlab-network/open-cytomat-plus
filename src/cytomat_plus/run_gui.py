@@ -4,7 +4,7 @@ from cytomat_plus.cytomat_gui_v2 import GUI
 import time
 
 print(post_install)
-time.sleep(5)
+time.sleep(2)
 
 setup_cytomat.post_install()
 post_install()

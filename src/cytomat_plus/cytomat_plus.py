@@ -2,8 +2,8 @@ from cytomat import status
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
 
-from .status_queue import StatusQueue
-from .plate_handler_plus import PlateHandlerPlus
+from cytomat_plus.status_queue import StatusQueue
+from cytomat_plus.plate_handler_plus import PlateHandlerPlus
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
 import time

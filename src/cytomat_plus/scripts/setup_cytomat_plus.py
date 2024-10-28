@@ -1,4 +1,4 @@
-import shutil
+﻿import shutil
 import os
 import sys
 from pathlib import Path
@@ -11,12 +11,12 @@ def get_sample_path():
         print("check")
         base_path = Path(sys._MEIPASS)
         temp_dir = Path(sys._MEIPASS)
-        print(f"Inhalt des tempor�ren Verzeichnisses: {temp_dir}")
+        print(f"Inhalt des temporären Verzeichnisses: {temp_dir}")
         for item in temp_dir.iterdir():
             print(item)
 
     else:
-        base_path = Path(__file__).parent.parent
+        base_path = Path(__file__).parent.parent.parent
 
     sample_config_file = base_path / "sample_slots.db"
     return sample_config_file

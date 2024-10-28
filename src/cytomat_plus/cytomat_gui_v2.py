@@ -2,26 +2,24 @@ import time
 from datetime import datetime
 from tkinter import *
 from tkinter.ttk import Progressbar
-from .status_queue import StatusQueue
-from .db import DB
+from cytomat_plus.db import DB
 from .cytomat_plus import CytomatPlus
-from cytomat import  parameters
+from cytomat.parameters import Parameters
 
 
 class GUI():
     __root: Tk
     __cytomat: CytomatPlus
-    __status_queue: StatusQueue
-    __DB: DB
-
+    __DB: DB 
     def __init__(self):
         self.__root = Tk()
         self.__root.title('Cytomat Gui')
         self.__root.geometry('1920x1080')
+
+        self.__parameters = Parameters()
         #self.__root.attributes('-fullscreen', True)
 
-        self.__status_queue = StatusQueue()
-        self.__cytomat = CytomatPlus(parameters.COM_port)
+        self.__cytomat = CytomatPlus(self.__parameters.COM_port)
         self.__DB = DB()
 
         self.__interrupted: bool = False

@@ -5,16 +5,17 @@ import os
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus
 from cytomat.serial_port import SerialPort
-from cytomat import parameters
+from cytomat.parameters import Parameters
 from cytomat.utils import ConvertSteps as CS
 
 class PlateHandlerPlus(PlateHandler):
 
     def __init__(self, serial_port: SerialPort) -> None:
+        self.parameters = Parameters()
         super().__init__(serial_port)
-        self.lid_holder_slot = parameters.lid_holder_slot
-        self.pipet_station_slot = parameters.pipet_station_slot
-        self.max_steps_shovel = parameters.max_steps_shovel
+        self.lid_holder_slot = self.parameters.lid_holder_slot
+        self.pipet_station_slot = self.parameters.pipet_station_slot
+        self.max_steps_shovel = self.parameters.max_steps_shovel
               
     def move_x_to_slot(self, slot: int) -> OverviewStatus:
         """time
@@ -28,7 +29,7 @@ class PlateHandlerPlus(PlateHandler):
         return self._PlateHandler__serial_port.issue_action_command(f"ll:xp {slot:03}")
     
     def leave_lid_at_holder(self) -> list[OverviewStatus]:
-        if parameters.lid_holder_slot != None:
+        if self.parameters.lid_holder_slot != None:
             command_list: list[OverviewStatus]
             command_list = [
                 lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
@@ -44,7 +45,7 @@ class PlateHandlerPlus(PlateHandler):
             return print("Cup holder not initialized, missing arg type int at the initialisation of Object type CytomatPlus") 
     
     def get_lid_from_holder(self)-> list[OverviewStatus]:
-        if parameters.lid_holder_slot != None:
+        if self.parameters.lid_holder_slot != None:
             command_list: list[OverviewStatus]
             command_list = [
                 lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
