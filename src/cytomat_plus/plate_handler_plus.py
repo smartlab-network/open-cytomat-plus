@@ -6,12 +6,13 @@ from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus
 from cytomat.serial_port import SerialPort
 from cytomat.parameters import Parameters
-from cytomat.utils import ConvertSteps as CS
+from cytomat.convert_steps import ConvertSteps as CS
 
 class PlateHandlerPlus(PlateHandler):
 
     def __init__(self, serial_port: SerialPort) -> None:
         self.parameters = Parameters()
+        self.parameters.load()
         super().__init__(serial_port)
         self.lid_holder_slot = self.parameters.lid_holder_slot
         self.pipet_station_slot = self.parameters.pipet_station_slot

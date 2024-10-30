@@ -1,6 +1,6 @@
-from .cytomat_plus import Cytomat
+from .cytomat_plus import CytomatPlus
 
 # __version__ = metadata.version("open-cytomat")
 
 #__all__ = ["__version__", "Cytomat"]
-__all__ = ["CytomatPlus", "GUI", "DB"]
+__all__ = ["CytomatPlus" "GUI" "DB"]

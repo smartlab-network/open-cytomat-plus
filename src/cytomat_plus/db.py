@@ -2,7 +2,7 @@ import sqlite3
 
 class DB():
     def __init__(self):
-        self.conn = sqlite3.connect('C:\labhub\Import\sila\meta\slots.db')
+        self.conn = sqlite3.connect('C:\ProgramData\Cytomat\slots.db')
         self.cursor = self.conn.cursor()         
 
     def get_column_names(self):

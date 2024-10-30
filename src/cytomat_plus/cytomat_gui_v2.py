@@ -17,6 +17,7 @@ class GUI():
         self.__root.geometry('1920x1080')
 
         self.__parameters = Parameters()
+        self.__parameters.load()
         #self.__root.attributes('-fullscreen', True)
 
         self.__cytomat = CytomatPlus(self.__parameters.COM_port)

@@ -400,3 +400,5 @@ FodyWeavers.xsd
 /src/cytomat_plus/sample_slots.db-wal
 *.db-shm
 *.db-wal
+/src/venv
+/src/build/run_gui

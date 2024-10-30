@@ -1,8 +1,5 @@
-from cytomat import status
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
-
-from cytomat_plus.status_queue import StatusQueue
 from cytomat_plus.plate_handler_plus import PlateHandlerPlus
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
@@ -11,19 +8,16 @@ import time
 
 #current firmware settings: left stack 1-21, right stack 22-42
 class CytomatPlus(Cytomat):
-    
     plate_handler: PlateHandlerPlus
-    __status_queue: StatusQueue
     
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
-        self.__interrupted = False
         self.execute_error = None
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
 
-    def wait_until_not_busy(self, timeout:float  = 10, poll_intervall: float = 0.05):
+    def wait_until_not_busy(self, timeout: float  = 10, poll_intervall: float = 0.05):
         status = self.overview_status
         max_time = timeout
         start_time = time.time()
@@ -32,10 +26,7 @@ class CytomatPlus(Cytomat):
                 raise TimeoutError(f"Device still busy after {max_time} seconds")
             time.sleep(poll_intervall)
             status = self.overview_status
-                  
-    """
-    Queue Dictionary: {"current_idx": int, "total": int, "current_cmd": str, "updated": bool, "interrupted": bool, "Done?": bool}
-    """
+
     def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5)-> OverviewStatus:
         if not isinstance(command_list, list):
             command_list = [command_list]
@@ -44,10 +35,8 @@ class CytomatPlus(Cytomat):
             self.wait_until_not_busy(timeout, poll_interval)
             try:
                 command()
-                self.wait_until_not_busy(timeout, poll_interval)
             except Exception as e:
                 return e
-
 
     def read_barcode(self):
         self.scanner.query_for_codes()
