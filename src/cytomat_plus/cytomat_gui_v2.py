@@ -482,9 +482,7 @@ class GUI_row():
         self.slot = self.__DB.slot(self.row_idx-1)
         self.role = self.__DB.role(self.row_idx-1)
         self.plate = self.__DB.plate(self.row_idx-1)
-        self.occupied = self.__DB.occupied(self.row_idx - 1) #DB value
-
-        #print(f"SlotNumber:{self.slot}, Role: {self.role}, Occupied: {self.occupied}, AssignedPlatePlateId: {self.plate}")
+        self.occupied = self.__DB.occupied(self.row_idx - 1)#-1 bc of grid and db offset
 
         self.transfer_oc = transfer_oc
         self.cyto_status = self.gui.get_cytomat_status()

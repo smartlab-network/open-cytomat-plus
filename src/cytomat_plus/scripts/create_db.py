@@ -20,7 +20,6 @@ class CreateDB():
                                     "PlateId" TEXT NULL,
                                     "Action" TEXT NULL,
                                      CONSTRAINT "FK_PlateActions_Plates_PlateId" FOREIGN KEY ("PlateId") REFERENCES "Plates" ("PlateId") ON DELETE RESTRICT)""")
-
         except sqlite3.OperationalError:
             pass
     

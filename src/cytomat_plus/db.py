@@ -1,4 +1,5 @@
 import sqlite3
+#from sqlite3 import IntegrityError
 
 class DB():
     def __init__(self):
@@ -14,7 +15,30 @@ class DB():
         self.cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots ORDER BY SlotNumber ASC')
         self.data_db = self.cursor.fetchall()
         return self.data_db
+    
+    def insert_new_row(self, slot, role: int = 0, plate: str = None, occupied: int = 0, current_plate_id: str = None):
+        self.cursor.execute('INSERT INTO slots (SlotNumber, Role, AssignedPlatePlateId, Occupied, CurrentPlateId) VALUES (?, ?, ?, ?, ?)', (slot, role, plate, occupied, current_plate_id))
+        self.conn.commit()
 
+    
+    def get_slots(self):
+        self.cursor.execute('SELECT SlotNumber FROM slots ORDER BY SlotNumber ASC')
+        data = [row[0] for row in self.cursor.fetchall()]
+        print(data)
+        return data
+    
+    def get_roled_slots(self):
+        self.cursor.execute('SELECT SlotNumber FROM slots WHERE NOT role = 0 ORDER BY SlotNumber ASC')
+        data = [row[0] for row in self.cursor.fetchall()]
+        print(data)
+        return data
+    
+    def get_unroled_slots(self):
+        self.cursor.execute('SELECT SlotNumber FROM slots WHERE role = 0 ORDER BY SlotNumber ASC')
+        data = [row[0] for row in self.cursor.fetchall()]
+        print(data)
+        return data
+        
     def slot(self, row_idx: int)->int:
         return self.data_db[row_idx][0]
     
@@ -27,13 +51,22 @@ class DB():
     def occupied(self, row_idx: int)->int:
         return self.data_db[row_idx][3]
 
-    def update_slot(self, row_idx: int):
-        pass
-
+    def update_slot(self, new_slot: int, old_slot: int):
+        self.cursor.execute('UPDATE slots SET SlotNumber = ? WHERE SlotNumber = ?', (new_slot, old_slot))
+        self.conn.commit()
+        
     def assigne_plate(self, row_idx: int, plate_id:str):
         self.cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (plate_id, self.slot(row_idx)))
         self.conn.commit()
-
+        
+    def assigne_slot(self, slot: int):
+        self.cursor.execute('INSERT INTO slots (SotNumber) VALUES (?)',(slot))
+        self.conn.commit()
+        
+    def set_role(self, role: int, slot: int):
+        self.cursor.execute('UPDATE slots SET Role 0 ? WHERE SlotNumber = ?', (role, slot))
+        self.conn.commit()
+        
     def delete_plate(self, row_idx):
         self.cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (None, self.slot(row_idx),))
         self.conn.commit()
