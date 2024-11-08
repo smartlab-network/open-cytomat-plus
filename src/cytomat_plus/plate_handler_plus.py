@@ -114,16 +114,12 @@ class PlateHandlerPlus(PlateHandler):
     def get_plate_do_measurement_bring_back_plate(self, plate: str, slot_a: int, slot_b:int=6) -> list[OverviewStatus]:
         command_list :list[OverviewStatus]
         command_list = [
-            lambda: self.open_transfer_door(),
-            lambda: self.move_plate_from_transfer_station_to_slot(slot_a),
-            lambda: self.close_transfer_door()]
-        """lambda: self.move_plate_from_handler_to_slot(slot_a)]"""
+            lambda: self.move_plate_from_slot_to_handler(slot_a),
+            lambda: self.move_plate_from_handler_to_slot(slot_b),
+            lambda: self.foc_cmd(),
+            lambda: self.move_plate_from_slot_to_handler(slot_b),
+            lambda: self.move_plate_from_handler_to_slot(slot_a)]
 
-        """lambda: self.move_plate_from_slot_to_handler(slot_a),
-        lambda: self.move_plate_from_handler_to_slot(slot_b),
-        lambda: self.run_foc(plate=plate),
-        lambda: self.move_plate_from_slot_to_handler(slot_b),
-        lambda: self.move_plate_from_handler_to_slot(slot_a)]"""
         return command_list
 
     def inverted_get_plate_do_measurement_bring_back_plate(self, slot_a: int, slot_b:int = 6)->list[OverviewStatus]:
