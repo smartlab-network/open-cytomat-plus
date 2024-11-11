@@ -1,6 +1,7 @@
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
 from cytomat_plus.plate_handler_plus import PlateHandlerPlus
+from cytomat_plus.db import DB
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
 import time
@@ -13,6 +14,7 @@ class CytomatPlus(Cytomat):
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
+        self.db = DB()
         self.execute_error = None
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")

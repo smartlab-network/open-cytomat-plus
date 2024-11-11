@@ -1,4 +1,5 @@
 from tkinter import *
+import tkinter.font
 import json
 from re import match
 from cytomat_plus.db import DB
@@ -11,21 +12,33 @@ class ManagerConfigFile():
         self.__root = root
         self.__data = data
         self.__db = db
-        print(data)
         self.__config_directory_path = config_directory_path
         self.create_overview()
         
-    def create_header_config(self):
-        self.__header_config = Label(self.__root, text = "Set specific parameters for the Cytomat", font=('Helvetica', 20), pady = 1, padx = 1)
-        self.__header_config.grid(row = 0, column = 0, sticky = 'ns', columnspan = 3)
-    
     def create_overview(self):
+        self.set_grid_settings()
         self.create_header_config()
+        self.create_warning_message()
         self.create_row_obejcts()
+        
+    def create_header_config(self):
+        self.__header_config = Label(self.__root, text = "Set specific parameters for the Cytomat", font=('Helvetica', 20), pady = 1, padx = 1, relief='solid')
+        self.__header_config.grid(row = 0, column = 0, sticky = 'nsew', columnspan = 3, ipady=30)
     
     def create_warning_message(self):
-        pass
-    
+        warning_msg =  """Warning Message: blablablalblablbllbalbllball"""
+        
+        self.__warning_Label = Label(self.__root, text = warning_msg, font=('Helvetica', 16), pady = 1, padx = 1, bg = 'red')
+        self.__warning_Label.grid(row = 1, column=0, columnspan = 3, sticky='nsew')
+        
+    def set_grid_settings(self):
+        #self.__root.rowconfigure(0, weight=1)
+        self.__root.rowconfigure(1, weight=0)
+        
+        self.__root.grid_columnconfigure(0, weight=2)
+        self.__root.grid_columnconfigure(1, weight=2)
+        self.__root.grid_columnconfigure(2, weight=1)
+        
     def determine_use_case(self, key):
         if 'slot' in key:
             return 'slot'
@@ -34,16 +47,30 @@ class ManagerConfigFile():
             return 'COM_port'
         
         return 'parameter'
-    
+
+    def aplay_theme_pack(self, theme_pack: dict):
+        self.__theme_pack = theme_pack
+        bg = theme_pack['bg']
+        fg = theme_pack['fg']
+        entry = theme_pack['entry']
+        button = theme_pack['button']
+        header = theme_pack['header']
+        
+        self.__root.config(bg = bg)
+        self.__header_config.config(bg = header, fg = fg)
+        
+        for row in self.__row_obj_list:
+            row: ConfigFileRow
+            row.aplay_theme_pack(theme_pack=self.__theme_pack)
+        
     def create_row_obejcts(self):
-        self.__root.grid_columnconfigure(0, weight=2)
-        self.__root.grid_columnconfigure(1, weight=2)
-        self.__root.grid_columnconfigure(2, weight=1)
+        self.__row_obj_list = []
         for index, (key, value) in enumerate(self.__data.items()):
             use_case = self.determine_use_case(key)
-            ConfigFileRow(root = self.__root, key = key, value = value,
-                          type = type(value), row_idx = index + 1, data = self.__data, 
-                          file_path = self.__config_directory_path, use_case= use_case, db = self.__db)
+            row_obj = ConfigFileRow( root = self.__root, key = key, value = value,
+                                            type = type(value), row_idx = index + 2, data = self.__data, 
+                                            file_path = self.__config_directory_path, use_case= use_case, db = self.__db)
+            self.__row_obj_list.append(row_obj)
         
 class ConfigFileRow():
     __root: Frame
@@ -58,20 +85,18 @@ class ConfigFileRow():
         self.__use_case = use_case
         self.__file_path = file_path
         self.__db = db
-        self.__used_slots = self.__db.get_slots()
+        self.__db.get_slots()
         self.create_row()
 
     def create_row(self):
-        if self.__use_case == 'slot':
-            self.update_db(new_slot = self.__value, old_slot=self.__value)
-        
-        self.__root.rowconfigure(self.__row_idx, weight =1)
+        self.__root.rowconfigure(self.__row_idx, weight = 1)
         self.create_label()
         self.create_entry()
         self.create_enter_button()
 
     def create_label(self):
-        self.__row_label = Label(self.__root, text = str(self.__key), font=('Helvetica', 14), relief='solid',  pady = 5, padx = 1)
+        font = tkinter.font.Font(family = 'Times New Roman', size = 14)
+        self.__row_label = Label(self.__root, text = str(self.__key), font=font, relief='solid',  pady = 5, padx = 1)
         self.__row_label.grid(row=self.__row_idx, column = 0, sticky='nsew', ipadx = len(str(self.__value)))
 
     def create_entry(self):
@@ -80,30 +105,64 @@ class ConfigFileRow():
         self.__row_entry.grid(row = self.__row_idx, column = 1, sticky='nsew', ipadx = len(str(self.__value)))
 
     def create_enter_button(self):
-        self.enter_button = Button(self.__root, text = "Enter", command = self.enter_button_callback)
-        self.enter_button.grid(row = self.__row_idx, column = 2, sticky='nsew', ipadx = len('entry'))
+        self.__enter_button = Button(self.__root, text = "Enter", command = self.enter_button_callback, font=('Helvetica', 12))
+        self.__enter_button.grid(row = self.__row_idx, column = 2, sticky='nsew', ipadx = len('entry'))
+        
+    def aplay_theme_pack(self, theme_pack: dict):
+        bg = theme_pack['bg']
+        fg = theme_pack['fg']
+        entry = theme_pack['entry']
+        button = theme_pack['button']
+        
+        self.__row_entry.config(bg = entry, fg = fg)
+        self.__enter_button.config(bg = button, fg = fg)
+        self.__row_label.config(bg = bg, fg = fg)
         
     def enter_button_callback(self):
         self.entry = self.__row_entry.get()
+        print(f"entry: {self.entry}")
+        print(f"value: {self.__value}")
+        
         if not self.is_entry_vaild(entry = self.entry):
             self.__row_entry.delete(0, END)
-            self.__row_entry.insert(0, self.__value)
+            if self.__value is not None:
+                self.__row_entry.insert(0, self.__value)
             return
         
+        if self.entry is None:
+            self.__row_entry.delete(0, END)
+        
         if self.__use_case == 'slot':
-            self.update_db(new_slot = self.entry, old_slot= self.__value)
+            self.slot_entry_changes(old_slot = self.__value, entry = self.entry)
             
         self.__value = self.entry
         self.__data[self.__key] = self.__value
         self.write_into_json_file(self.__data)
         
-        print(f"""  entry: {self.entry}
-                    entry is digit: {self.entry.isdigit()}
-                    row type: {self.__type}""")
+        print(f"""
+              used_slots: {self.used_slots()})
+              """)
+    
+        
+    def slot_entry_changes(self, old_slot, entry):
+        print("do slot changes")
+        if entry is None:
+            self.db_delete_slot(old_slot)
+            return
+        
+        if old_slot is None:
+            self.db_insert_new_slot(slot = entry, role=1)
+            
+        else:
+            
+            self.db_update_slot(new_slot = self.entry, old_slot= self.__value)
    
     """
     """
     def is_entry_vaild(self, entry: str):
+        if entry == self.__value:
+            return False
+        
         if self.__use_case == 'parameter':
             return self.is_entry_valid_parameter(entry)
             
@@ -123,22 +182,30 @@ class ConfigFileRow():
             return
         
         if entry.isdigit() and self.__type is int:
-            entry = int(entry)
+            self.entry = int(entry)
+            
+        if entry == "":
+            self.entry = 0
             
         return True
     
     def is_entry_valid_slot(self, entry):
-        if entry == 'None' or entry == 'none':
+        if entry == "":
             self.entry = None
             return True
             
-        if not entry.isdigit() and entry != None:
+        if not entry.isdigit():
             return
             
-        entry = int(entry)
-        if entry in self.__used_slots:
+        if int(entry) < 1:
+            return
+        
+        if int(entry) in self.used_slots():
+            print("entry invalid")
             return
 
+        self.entry = int(entry)
+        print("entry valid")
         return True
         
     def is_entry_valid_comport(self, entry):
@@ -156,12 +223,21 @@ class ConfigFileRow():
     def write_into_json_file(self, data):
         with open(self.__file_path / 'config.json', 'w') as file:
             json.dump(data, file, indent=4)
-
-    def update_db(self, new_slot, old_slot):
-        if old_slot == 0 or old_slot == None:
             
-            self.__db.insert_new_row(slot = new_slot, role = 1)
-        else:
-            self.__db.update_slot(new_slot = new_slot, old_slot=old_slot)
+    """
+    database actions
+    """
+    def db_delete_slot(self, slot):
+        print('delete')
+        self.__db.delete_row(slot = slot)
         
-        self.__used_slots = self.__db.get_slots()
+    def db_insert_new_slot(self, slot, role):
+        print('insert')
+        self.__db.insert_new_row(slot = slot, role = role)
+        
+    def db_update_slot(self, new_slot, old_slot):
+        print('update')
+        self.__db.update_slot(new_slot = new_slot, old_slot=old_slot)
+        
+    def used_slots(self):
+        return self.__db.get_slots()
