@@ -2,6 +2,7 @@ from tkinter import *
 import tkinter.font
 import json
 from re import match
+from types import NoneType
 from cytomat_plus.db import DB
 #from cytomat_plus.scripts.setup_cytomat_plus import get_config_dir
 
@@ -173,8 +174,9 @@ class ConfigFileRow():
             return self.is_entry_valid_comport(entry)
         
     def is_entry_valid_parameter(self, entry: str):
-        if entry.isdigit() and not self.__type is int:
+        if entry.isdigit() and (not self.__type is int) and (not self.__type is NoneType):
             print("g")
+            print(self.__type)
             return
         
         if not entry.isdigit() and self.__type is int:

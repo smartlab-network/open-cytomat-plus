@@ -1,7 +1,7 @@
 from cytomat.cytomat import Cytomat
 from cytomat.status import OverviewStatus
-from cytomat_plus.plate_handler_plus import PlateHandlerPlus
-from cytomat_plus.db import DB
+from .plate_handler_plus import PlateHandlerPlus
+from .db import DB
 from typing import Union
 #from ws_barcode_scanner import BarcodeScanner
 import time
@@ -19,7 +19,7 @@ class CytomatPlus(Cytomat):
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
 
-    def wait_until_not_busy(self, timeout: float  = 10, poll_intervall: float = 0.05):
+    def wait_until_not_busy(self, timeout: float  = 30, poll_intervall: float = 0.05):
         status = self.overview_status
         max_time = timeout
         start_time = time.time()
@@ -38,7 +38,7 @@ class CytomatPlus(Cytomat):
             try:
                 command()
             except Exception as e:
-                return e
+                self.plate_handler.initialize()
 
     def read_barcode(self):
         self.scanner.query_for_codes()

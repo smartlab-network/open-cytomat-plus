@@ -17,6 +17,7 @@ class PlateHandlerPlus(PlateHandler):
         self.lid_holder_slot = self.parameters.lid_holder_slot
         self.pipet_station_slot = self.parameters.pipet_station_slot
         self.max_steps_shovel = self.parameters.max_steps_shovel
+        self.measurement_slot = self.parameters.measurement_slot
               
     def move_x_to_slot(self, slot: int) -> OverviewStatus:
         """time
@@ -111,23 +112,23 @@ class PlateHandlerPlus(PlateHandler):
         command_list = [
             lambda: self.move_plate_from_handler_to_slot(slot)]
 
-    def get_plate_do_measurement_bring_back_plate(self, plate: str, slot_a: int, slot_b:int=6) -> list[OverviewStatus]:
+    def get_plate_do_measurement_bring_back_plate(self, plate: str, slot_a: int) -> list[OverviewStatus]:
         command_list :list[OverviewStatus]
         command_list = [
             lambda: self.move_plate_from_slot_to_handler(slot_a),
-            lambda: self.move_plate_from_handler_to_slot(slot_b),
-            lambda: self.foc_cmd(),
-            lambda: self.move_plate_from_slot_to_handler(slot_b),
+            lambda: self.move_plate_from_handler_to_slot(self.measurement_slot),
+            lambda: self.run_foc(plate),
+            lambda: self.move_plate_from_slot_to_handler(self.measurement_slot),
             lambda: self.move_plate_from_handler_to_slot(slot_a)]
 
         return command_list
 
-    def inverted_get_plate_do_measurement_bring_back_plate(self, slot_a: int, slot_b:int = 6)->list[OverviewStatus]:
+    def inverted_get_plate_do_measurement_bring_back_plate(self, slot_a: int)->list[OverviewStatus]:
         command_list = [
             lambda: self.move_plate_from_slot_to_handler(slot_a),
-            lambda: self.move_plate_from_handler_to_slot(slot_b),
+            lambda: self.move_plate_from_handler_to_slot(self.measurement_slot),
             lambda: time.sleep(0.1),
-            lambda: self.move_plate_from_slot_to_handler(slot_b),
+            lambda: self.move_plate_from_slot_to_handler(self.measurement_slot),
             lambda: self.move_plate_from_handler_to_slot(slot_a)]
         return command_list
 

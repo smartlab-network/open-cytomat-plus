@@ -3,8 +3,9 @@ from sqlite3 import IntegrityError
 
 class DB():
     def __init__(self):
-        self.conn = sqlite3.connect('C:\ProgramData\Cytomat\slots.db')
-        self.cursor = self.conn.cursor()    
+        self.conn = sqlite3.connect('C:\ProgramData\Cytomat\slots.db', timeout=10)
+        self.conn.execute('PRAGMA journal_mode=WAL')
+        self.data_db = self.get_SlotNumber_data()
     """
     getter 
     """
@@ -13,31 +14,57 @@ class DB():
         return column_names
 
     def get_SlotNumber_data(self)-> list[list]:
-        self.cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots ORDER BY SlotNumber ASC')
-        self.data_db = self.cursor.fetchall()
-        return self.data_db
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots ORDER BY SlotNumber ASC')
+        data = cursor.fetchall()
+        cursor.close()
+        return data
         
     def get_slots(self):
-        self.cursor.execute('SELECT SlotNumber FROM slots ORDER BY SlotNumber ASC')
-        data = [row[0] for row in self.cursor.fetchall()]
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber FROM slots ORDER BY SlotNumber ASC')
+        data = [row[0] for row in cursor.fetchall()]
+        cursor.close()
         return data
 
-    def get_usable_rows(self, role):
-        self.cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots WHERE role = ? AND plate IS NOT NULL', (role, ))
-        data = self.cursor.fetchall()
+    def get_usable_rows(self, role: int = 0):
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots WHERE role = ? AND AssignedPlatePlateId IS NOT NULL ORDER BY SlotNumber ASC', (role, ))
+        data = cursor.fetchall()
+        cursor.close()
         return data
         
     def get_roled_slots(self):
-        self.cursor.execute('SELECT SlotNumber FROM slots WHERE NOT role = 0 ORDER BY SlotNumber ASC')
-        data = [row[0] for row in self.cursor.fetchall()]
-        print(data)
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber FROM slots WHERE NOT role = 0 ORDER BY SlotNumber ASC')
+        data = [row[0] for row in cursor.fetchall()]
+        cursor.close()
         return data
     
     def get_unroled_slots(self):
-        self.cursor.execute('SELECT SlotNumber FROM slots WHERE role = 0 ORDER BY SlotNumber ASC')
-        data = [row[0] for row in self.cursor.fetchall()]
-        print(data)
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber FROM slots WHERE role = 0 ORDER BY SlotNumber ASC')
+        data = [row[0] for row in cursor.fetchall()]
+        cursor.close()
         return data
+    """
+    gets all rows, depending on role and converts the list of tupels into a list of dictionarys and returns it
+    """
+    def get_rows_role_dict(self, role: int = 0):
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots WHERE Role = ? ORDER BY SlotNumber ASC', (role, ))
+        data_tupels = cursor.fetchall()
+        data_dicts = []
+        for tupel in data_tupels:
+            row_dict = {}
+            row_dict['slot'] = tupel[0]
+            row_dict['role'] = tupel[1]
+            row_dict['plate'] = tupel[2]
+            row_dict['occupied'] = tupel[3]
+            data_dicts.append(row_dict)
+
+        cursor.close()
+        return data_dicts
         
     def slot(self, row_idx: int)->int:
         return self.data_db[row_idx][0]
@@ -55,71 +82,102 @@ class DB():
     setter
     """
     def insert_new_row(self, slot, role: int = 0, plate: str = None, occupied: int = 0, current_plate_id: str = None):
+        cursor = self.conn.cursor()
         try:
-            self.cursor.execute('INSERT INTO slots (SlotNumber, Role, AssignedPlatePlateId, Occupied, CurrentPlateId) VALUES (?, ?, ?, ?, ?)', (slot, role, plate, occupied, current_plate_id))
+            cursor.execute('INSERT INTO slots (SlotNumber, Role, AssignedPlatePlateId, Occupied, CurrentPlateId) VALUES (?, ?, ?, ?, ?)', (slot, role, plate, occupied, current_plate_id))
             self.conn.commit()
             
         except IntegrityError as e:
             print(e)
-            
+
+        finally:
+            cursor.close()
+
     def assigne_slot(self, slot: int):
+        cursor = self.conn.cursor()
         try:
-            self.cursor.execute('INSERT INTO slots (SotNumber) VALUES (?)',(slot))
+            cursor.execute('INSERT INTO slots (SotNumber) VALUES (?)',(slot))
             self.conn.commit()
             
         except IntegrityError as e:
             print(e)
+
+        finally:
+            cursor.close()
             
     def update_slot(self, new_slot: int, old_slot: int):
+        cursor = self.conn.cursor()
         try:
-            self.cursor.execute('UPDATE slots SET SlotNumber = ? WHERE SlotNumber = ?', (new_slot, old_slot))
+            cursor.execute('UPDATE slots SET SlotNumber = ? WHERE SlotNumber = ?', (new_slot, old_slot))
             self.conn.commit()
             
         except IntegrityError as e:
             print(e)
-        
-    def assigne_plate(self, row_idx: int, plate_id:str):
+
+        finally:
+            cursor.close()
+
+    def assigne_plate(self, slot: int, plate_id:str):
+        #slot = self.slot(row_idx=row_idx)
+        cursor = self.conn.cursor()
         try:    
-            self.cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (plate_id, self.slot(row_idx)))
+            cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (plate_id, slot, ))
             self.conn.commit()
         
         except IntegrityError as e:
             print(e)
+
+        finally:
+            cursor.close()
         
     def set_role(self, role: int, slot: int):
-        self.cursor.execute('UPDATE slots SET Role 0 ? WHERE SlotNumber = ?', (role, slot))
+        cursor = self.conn.cursor()
+        cursor.execute('UPDATE slots SET Role 0 ? WHERE SlotNumber = ?', (role, slot))
         self.conn.commit()
+        cursor.close()
             
     def update_occupied(self, row_idx: int, occupied: int):
-        self.cursor.execute('UPDATE slots SET Occupied = ? WHERE SlotNumber = ?', (occupied, self.slot(row_idx),))
+        cursor = self.conn.cursor()
+        cursor.execute('UPDATE slots SET Occupied = ? WHERE SlotNumber = ?', (occupied, self.slot(row_idx),))
         self.conn.commit()
+        cursor.close()
         
     """
     delete
     """
     def clear_entire_table(self):
-        self.cursor.execute('DELETE FROM slots')
+        cursor = self.conn.cursor()
+        cursor.execute('DELETE FROM slots')
         self.conn.commit()
+        cursor.close()
         
-    def delete_plate(self, row_idx):
-        self.cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (None, self.slot(row_idx),))
+    def delete_plate(self, slot):
+        cursor = self.conn.cursor()
+        cursor.execute('UPDATE slots SET AssignedPlatePlateId = NULL WHERE SlotNumber = ?', (slot, ))
         self.conn.commit()
+        cursor.close()
     
     def delete_row(self, slot):
-        self.cursor.execute('DELETE FROM slots WHERE SlotNumber = ?', (slot, ))
+        cursor = self.conn.cursor()
+        cursor.execute('DELETE FROM slots WHERE SlotNumber = ?', (slot, ))
         self.conn.commit()
-    
+        cursor.close()
+
     """
     rest
     """
     def is_plate_assigned(self, plate_id)->bool:
-        self.cursor.execute('SELECT 1 FROM slots WHERE AssignedPlatePlateId = ?',(plate_id,))
-        result = self.cursor.fetchone()
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT 1 FROM slots WHERE AssignedPlatePlateId = ?',(plate_id,))
+        result = cursor.fetchone()
+        cursor.close()
         if result:
             return True
         else:
             return False
-    
+
     def write_log(self, plate_id: str, action: str, time_stamp):
-        self.cursor.execute('INSERT INTO PlateActions (TimeStamp, PlateId, Acction) Values (?,?,?),',(time_stamp, plate_id, action,))
+        cursor = self.conn.cursor()
+        cursor.execute('INSERT INTO PlateActions (TimeStamp, PlateId, Acction) Values (?,?,?),',(time_stamp, plate_id, action,))
         self.conn.commit()
+        cursor.close()

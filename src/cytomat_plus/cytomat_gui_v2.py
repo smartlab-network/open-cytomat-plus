@@ -5,12 +5,14 @@ from tkinter.ttk import Progressbar
 from cytomat_plus.db import DB
 from .cytomat_plus import CytomatPlus
 from cytomat.parameters import Parameters
+from cytomat_plus.manager_settings import ManagerSettings
 
 
 class GUI():
     __root: Tk
     __cytomat: CytomatPlus
-    __DB: DB 
+    __DB: DB
+    __manager_settings: ManagerSettings
     def __init__(self):
         self.__root = Tk()
         self.__root.title('Cytomat Gui')
@@ -23,12 +25,16 @@ class GUI():
         self.__cytomat = CytomatPlus(self.__parameters.COM_port)
         self.__DB = DB()
 
+        self.__manager_settings = ManagerSettings(db = self.__DB, root = self.__root)
+        self.__manager_settings.create_overview()
+
         self.__interrupted: bool = False
         self.checker: bool = False
         self.busy_v: bool = False
         self.__pause: bool = False
         self.__root.protocol('WM_DELETE_WINDOW', self.on_close)
         self.busy_row: int = None
+        self.__db_data: list[dict] = self.__DB.get_rows_role_dict(role = 0)
         self.check_if_transfer_occupied()
 
     def get_root(self):
@@ -48,15 +54,15 @@ class GUI():
     def create_overview(self):
         self.set_dynamic_window_settings()
         self.create_headers()
+        self.create_setting_button()
         self.create_row_objects()
 
     #every row in th gui consists of an object of the gui_row class
     def create_row_objects(self):
         self.__list_of_row_objects = []
-        data_db = self.__DB.get_SlotNumber_data()
 
-        for row_idx in range(len(data_db)):
-            row = GUI_row(row_idx+1, root=self.__root, gui = self, DB=self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker)
+        for row_idx, data_dict in enumerate(self.__db_data):
+            row = GUI_row(row_idx+1, root=self.__root, gui = self, DB = self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker, data = data_dict)
             self.__list_of_row_objects.append(row)
 
     #every row object is re initialzied
@@ -72,21 +78,29 @@ class GUI():
         self.__root.columnconfigure(4, weight=1)
         self.__root.columnconfigure(5, weight=1)
 
-        for i in range(len(self.__DB.get_SlotNumber_data()) + 2):
+        for i in range(1, len(self.__db_data) + 1):
             self.__root.rowconfigure(i, weight = 1)
     
     def create_headers(self):
+        y = 30
         self.__header_1 = Label(self.__root, text='SlotNumer', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
-        self.__header_1.grid(column=0, row=0, pady = 20, sticky = 'nsew', columnspan= 1, ipadx = len('SlotNumber'))
+        self.__header_1.grid(column=0, row=0, pady = 20, sticky = 'ew', columnspan= 1, ipadx = len('SlotNumber'), ipady=y)
 
         self.__header_2 = Label(self.__root, text='Role', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
-        self.__header_2.grid(column=1, row=0, pady = 20, sticky = 'nsew', columnspan= 1, ipadx = len('Role'))
+        self.__header_2.grid(column=1, row=0, pady = 20, sticky = 'ew', columnspan= 1, ipadx = len('Role'), ipady=y)
 
         self.__header_3 = Label(self.__root, text='AssignedPlatePlateId', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
-        self.__header_3.grid(column=2, row=0, pady = 20, sticky = 'nsew', columnspan= 1, ipadx= len('AssignedPlatePlateId'))
+        self.__header_3.grid(column=2, row=0, pady = 20, sticky = 'new', columnspan= 1, ipadx= len('AssignedPlatePlateId'), ipady=y)
 
         self.__header_4 = Label(self.__root, text='command', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
-        self.__header_4.grid(column=3, row=0, pady = 20, sticky = 'nsew', columnspan= 3, ipadx = len('commands'))
+        self.__header_4.grid(column=3, row=0, pady = 20, sticky = 'new', columnspan= 3, ipadx = len('commands'), ipady=y)
+
+    def create_setting_button(self):
+        self.__setting_button = Button(self.__root, text = "Settings", command = self.setting_button_callback)
+        self.__setting_button.grid(row = 0, column = 5, ipadx = 15, ipady = 15, sticky='ne', pady=5)
+
+    def setting_button_callback(self):
+        self.__manager_settings.display_window()
 
     """
     """
@@ -117,7 +131,7 @@ class GUI():
     """
     creates a window to insert new plates. It consits of a year, month, day and index Entry, wich can be in- or decresed by an plus or minus button.
     """
-    def create_insert_new_plate_window(self, row_idx):
+    def create_insert_new_plate_window(self, slot):
         self.__insert_window = Toplevel(master = self.__root)
         self.__insert_window.title('insert window')
         self.__insert_window.geometry('1000x400+400+400')
@@ -168,7 +182,7 @@ class GUI():
         entry_day.grid(row = 2, column = 2, ipady = 40, ipadx = 80)
         entry_idx.grid(row = 2, column = 3,ipady = 40, ipadx= 80)
 
-        submit_btn = Button(master =self.__insert_window, text = "Submit",command = lambda: self.submit_btn_callback(row_idx), font = ('Helvetica', 12), relief = 'solid')
+        submit_btn = Button(master =self.__insert_window, text = "Submit",command = lambda: self.submit_btn_callback(slot), font = ('Helvetica', 12), relief = 'solid')
         submit_btn.grid(row=0, column=4, ipadx = 80, ipady = 40, rowspan=4, sticky='ns')
 
         year_btn_plus = Button(master =self.__insert_window, text = '+', command = lambda: self.year_change(0), font = ('Helvetica', 20), relief = 'solid')
@@ -206,13 +220,13 @@ class GUI():
     def close_insert_window(self):
         self.__insert_window.destroy()
 
-    def submit_btn_callback(self, row_idx: int):
+    def submit_btn_callback(self, slot: int):
         plate_id = self.year.get() + self.month.get() + self.day.get() + self.index_.get()
 
         if self.__DB.is_plate_assigned(plate_id):
             print("This Plate is allready assigned to a Slot")
             return 
-        self.__DB.assigne_plate(plate_id=plate_id, row_idx=row_idx)
+        self.__DB.assigne_plate(plate_id=plate_id, slot = slot)
         self.close_insert_window()
         self.update_overview()
         self.submit_insert = True
@@ -346,7 +360,7 @@ class GUI():
                     task_completed = False
                     return print(task_completed)
 
-            error = self.__cytomat.execute(command)
+            error = self.__cytomat.execute(command, timeout=120)
 
             if error != None:
                 print(error)
@@ -427,7 +441,7 @@ class GUI():
     def destroy_display_interrupt(self):
         self.__display_interrupt_acction.destroy()
     
-    def create_submit_delete_window(self):
+    def create_submit_delete_window(self, plate: str):
         self.submit_delete_wait = IntVar()
 
         self.__submit_delete_window = Toplevel(master=self.__root)
@@ -440,7 +454,7 @@ class GUI():
         self.__submit_delete_window.rowconfigure(1, weight=1)
         self.__submit_delete_window.rowconfigure(2, weight=1)
         
-        self.__submit_delete_label = Label(master= self.__submit_delete_window, text=f"To delete plate:{self.plate} press button", font = ('Helvetica', 14))
+        self.__submit_delete_label = Label(master= self.__submit_delete_window, text=f"To delete plate:{plate} press button", font = ('Helvetica', 14))
         self.__submit_delete_label.grid(row =0, column=0, sticky='nswe')
 
         self.__subimt_delete_btn = Button(master = self.__submit_delete_window, command=self.submit_delete_callback, text = "Commit Delete")
@@ -452,6 +466,7 @@ class GUI():
     def submit_delete_callback(self):
         self.submit_delete = True
         self.submit_delete_wait.set(1)
+        self.__submit_delete_window.destroy()
 
     def cancel_delete(self):
         self.submit_delete = False
@@ -472,17 +487,18 @@ class GUI_row():
     command_map: dict
     #db_row: DB_row
 
-    def __init__(self, row_idx, root, gui, DB, cytomat, transfer_oc: bool):
+    def __init__(self, row_idx, root, gui, DB, cytomat, transfer_oc: bool, data: dict):
         self.__root: Tk = root
         self.cy: CytomatPlus = cytomat
         self.gui: GUI = gui
         self.__DB = DB
 
         self.row_idx = row_idx
-        self.slot = self.__DB.slot(self.row_idx-1)
-        self.role = self.__DB.role(self.row_idx-1)
-        self.plate = self.__DB.plate(self.row_idx-1)
-        self.occupied = self.__DB.occupied(self.row_idx - 1)#-1 bc of grid and db offset
+
+        self.slot = data['slot']
+        self.role = data['role']
+        self.plate = data['plate']
+        self.occupied = data['occupied']
 
         self.transfer_oc = transfer_oc
         self.cyto_status = self.gui.get_cytomat_status()
@@ -631,7 +647,7 @@ class GUI_row():
         self.gui.set_busy_state(True)
         self.busy_row(True)
 
-        self.gui.create_insert_new_plate_window(self.row_idx-1)
+        self.gui.create_insert_new_plate_window(self.slot)
         self.__root.wait_variable(self.gui.wait_for_submit)
         
         self.gui.busy_v = False
@@ -645,23 +661,22 @@ class GUI_row():
         self.gui.busy_v = True
         self.gui.busy_row = int(self.row_idx)
 
-        self.gui.busy(True)
+        self.gui.set_busy_state(True)
         self.busy_row(True)
 
-        self.create_submit_delete_window()
+        self.gui.create_submit_delete_window(plate = self.plate)
         self.__root.wait_variable(self.gui.submit_delete_wait)
 
         if self.gui.submit_delete is True:
             self.delete_plate()
 
-        self.__submit_delete_window.destroy()
         self.gui.busy_v = False
         self.gui.busy_row = None
         self.gui.update_overview()
 
 
     def delete_plate(self):
-        self.__DB.delete_plate(int(self.row_idx-1))
+        self.__DB.delete_plate(self.slot)
         print('deleted')
 
     """

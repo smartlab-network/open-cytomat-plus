@@ -1,20 +1,19 @@
 from tkinter import *
 from cytomat.utils import lazy_load_config_file
 from cytomat.scripts.setup_cytomat import get_config_dir
-from cytomat_plus.db import DB
-from cytomat_plus.cytomat_gui_v2 import GUI
 from .manage_settings.manager_slots import ManagerSlots
 from .manage_settings.manager_config_file import ManagerConfigFile
 from sqlite3 import IntegrityError
 import tkinter.font
 
 class ManagerSettings():
-    def __init__(self):
-        self.__root = Tk()
+    __root: Toplevel
+    def __init__(self, db, root): 
+        self.__root = Toplevel(root)
         self.__root.title('Setting Manager')
         self.__root.geometry('1280x720')
- 
-        self.__db = DB()
+        self.__root.withdraw()
+        self.__db = db
         
         #from utils file
         self.__config_data_json: dict = lazy_load_config_file()
@@ -26,6 +25,9 @@ class ManagerSettings():
     
     def get_root(self):
         return self.__root
+
+    def display_window(self):
+        self.__root.deiconify()
     
     def create_overview(self):
         self.set_grid_settings()
@@ -64,8 +66,7 @@ class ManagerSettings():
         self.create_top_level_window()
     
     def gui_button_callback(self):
-        self.__root.destroy() 
-        self.start_cytomat_gui()
+        self.__root.withdraw()
         
     def on_close(self):
         #self.no_button_callback()
@@ -126,10 +127,6 @@ class ManagerSettings():
         self.top_level = ManagerSettingsTop(root = self.__root, config_data=self.__config_data_json, config_path=self.__config_path, db = self.__db)
         self.top_level.create_overview()
         self.top_level.applay_theme_pack(theme_pack=self.__theme_pack)
-        
-    def start_cytomat_gui(self):
-        self.cytomat_gui = GUI()
-        self.cytomat_gui.create_overview()
     
     def sync_db_with_config_file(self):
         for key, value in self.__config_data_json.items():
@@ -190,8 +187,3 @@ class ManagerSettingsTop():
         self.__theme_pack = theme_pack
         self.__manager_config.aplay_theme_pack(theme_pack = self.__theme_pack)
         self.__manager_slots.aplay_theme_pack(theme_pack = self.__theme_pack)
-    
-mg = ManagerSettings()
-mg.create_overview()
-root = mg.get_root()
-root.mainloop()
