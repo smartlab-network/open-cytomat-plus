@@ -1,5 +1,6 @@
 from cytomat.parameters import Parameters
-from ..src.cytomat_plus.cytomat_plus import CytomatPlus
+from cytomat_plus.cytomat_plus import CytomatPlus
+
 
 params = Parameters()
 

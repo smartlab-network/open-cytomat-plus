@@ -34,6 +34,7 @@ class GUI():
         self.__pause: bool = False
         self.__root.protocol('WM_DELETE_WINDOW', self.on_close)
         self.busy_row: int = None
+        #contains all slots where role = 0 in form of a dictionary 
         self.__db_data: list[dict] = self.__DB.get_rows_role_dict(role = 0)
         self.check_if_transfer_occupied()
 
@@ -67,6 +68,7 @@ class GUI():
 
     #every row object is re initialzied
     def update_overview(self):
+        self.__db_data = self.__DB.get_rows_role_dict()
         self.create_row_objects()
 
     #settings to scale the grid proportional to the window size  
@@ -716,7 +718,7 @@ class GUI_row():
 
             self.choose_interrupt_action(key = 'insert')
         else:
-            self.__DB.update_occupied(self.row_idx-1, 1)
+            self.__DB.update_occupied(self.slot, 1)
 
         self.__root.update()
         self.gui.busy_v = False
@@ -774,7 +776,7 @@ class GUI_row():
             self.gui.destroy_display_interrupt()
 
         else:
-            self.__DB.update_occupied(self.row_idx-1, 0)    #TODO update in re_init_window 
+            self.__DB.update_occupied(self.slot, 0)    #TODO update in re_init_window 
 
         self.__root.update()
         self.gui.busy_v = False

@@ -121,7 +121,7 @@ class DB():
         #slot = self.slot(row_idx=row_idx)
         cursor = self.conn.cursor()
         try:    
-            cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (plate_id, slot, ))
+            cursor.execute('UPDATE slots SET AssignedPlatePlateId = ? WHERE SlotNumber = ?', (plate_id, slot))
             self.conn.commit()
         
         except IntegrityError as e:
@@ -136,9 +136,9 @@ class DB():
         self.conn.commit()
         cursor.close()
             
-    def update_occupied(self, row_idx: int, occupied: int):
+    def update_occupied(self, slot: int, occupied: int):
         cursor = self.conn.cursor()
-        cursor.execute('UPDATE slots SET Occupied = ? WHERE SlotNumber = ?', (occupied, self.slot(row_idx),))
+        cursor.execute('UPDATE slots SET Occupied = ? WHERE SlotNumber = ?', (occupied, slot))
         self.conn.commit()
         cursor.close()
         

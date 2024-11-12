@@ -37,6 +37,7 @@ class CytomatPlus(Cytomat):
             self.wait_until_not_busy(timeout, poll_interval)
             try:
                 command()
+                self.wait_until_not_busy(timeout = timeout, poll_intervall = poll_interval)
             except Exception as e:
                 self.plate_handler.initialize()
 

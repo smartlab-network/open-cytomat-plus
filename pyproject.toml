@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "cytomat-plus"
+version = "0.0.1"
+description = ""
+authors = ["Thiago Meyer <tiagmey@gmail.com>"]
+readme = "README.md"
+packages = [{include = "cytomat_plus", from = "src"}]
+include = []
+
+[tool.poetry.dependencies]
+python = "^3.10"
+pyserial = "^3.5"
+
+[tool.poetry.group.dev.dependencies]
+mypy = "^1.4.1"
+pytest = "^7.4.0"
+
+[tool.poetry.scripts]
+post_install = "cytomat_plus.scripts.setup_cytomat:post_install"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[[tool.mypy.overrides]]
+ignore_missing_imports = true
