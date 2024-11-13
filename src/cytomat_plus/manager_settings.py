@@ -1,3 +1,4 @@
+from cgitb import text
 from tkinter import *
 from cytomat.utils import lazy_load_config_file
 from cytomat.scripts.setup_cytomat import get_config_dir
@@ -8,13 +9,14 @@ import tkinter.font
 
 class ManagerSettings():
     __root: Toplevel
-    def __init__(self, db, root): 
+    def __init__(self, db, root, gui): 
         self.__root = Toplevel(root)
         self.__root.title('Setting Manager')
         self.__root.geometry('1280x720')
         self.__root.withdraw()
         self.__db = db
-        
+        self.__gui: GUI = gui
+
         #from utils file
         self.__config_data_json: dict = lazy_load_config_file()
         #from setup_cytomat file
@@ -22,12 +24,17 @@ class ManagerSettings():
         
         self.sync_db_with_config_file()
         self.__root.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.check_box_var_foc = BooleanVar()
     
     def get_root(self):
         return self.__root
 
     def display_window(self):
         self.__root.deiconify()
+
+    def on_close(self):
+        #self.no_button_callback()
+        self.__root.withdraw()
     
     def create_overview(self):
         self.set_grid_settings()
@@ -35,15 +42,21 @@ class ManagerSettings():
         self.create_button_gui()
         self.create_button_settings()
         self.create_theme_check_box()
+        self.create_all_foc_check_box()
+        self.create_entry_box_foc()
+        self.create_enter_foc()
         self.__theme_pack = self.set_theme('light')
         self.aplay_theme_settings(self.__theme_pack)
         
     def set_grid_settings(self):
-        self.__root.rowconfigure(0, weight = 1)
+        self.__root.rowconfigure(0, weight = 2)
         self.__root.rowconfigure(1, weight = 2)
-        self.__root.columnconfigure(0, weight = 1)
-        self.__root.columnconfigure(1, weight = 1)
+        self.__root.rowconfigure(2, weight = 2)
+        self.__root.columnconfigure(0, weight = 3)
+        self.__root.columnconfigure(1, weight = 3)
         self.__root.columnconfigure(2, weight = 1)
+        self.__root.columnconfigure(3, weight = 1)
+        self.__root.columnconfigure(4, weight = 1)
         
     def create_enter_label(self):
         font = tkinter.font.Font(family = 'Times New Roman', size = 14)
@@ -67,11 +80,80 @@ class ManagerSettings():
     
     def gui_button_callback(self):
         self.__root.withdraw()
-        
-    def on_close(self):
-        #self.no_button_callback()
-        self.__root.destroy()
-        
+
+    def create_all_foc_check_box(self):
+        self.check_box_var_foc = BooleanVar()
+        self.__theme_check_box = Checkbutton(self.__root, text = 'Run all foc at time', variable= self.check_box_var_foc, command = self.all_foc_check_box_callback)
+        self.__theme_check_box.grid(row = 1, column=2, sticky = 'n')
+
+    def all_foc_check_box_callback(self):
+        if self.check_box_var_foc.get():
+            self.__entry_foc_hour.config(state='normal', textvariable=self.__hour_var)
+            self.__entry_foc_minute.config(state='normal', textvariable = self.__minute_var)
+        else:
+            self.__entry_foc_hour.config(textvariable=None)
+            self.__entry_foc_minute.config(textvariable=None)
+            self.__entry_foc_hour.config(state='disabled')
+            self.__entry_foc_minute.config(state='disabled')
+            self.__gui.set_run_all_foc_at_time(False)
+
+    def create_entry_box_foc(self):
+        self.__default_hour_value = 3
+        self.__hour_var = StringVar(value = str(self.__default_hour_value))
+
+        self.__entry_foc_hour = Entry(self.__root, state='disabled')
+        self.__entry_foc_hour.grid(row = 2, column = 2, sticky='n')
+
+        self.__default_min_value = 0
+        self.__minute_var = StringVar(value = str(self.__default_min_value))
+
+        self.__entry_foc_minute = Entry(self.__root, state='disabled')
+        self.__entry_foc_minute.grid(row = 2, column = 4, sticky='n')
+
+        self.__middle_text = Label(self.__root, text = ':')
+        self.__middle_text.grid(row = 2, column = 3, sticky='n')
+
+    def create_enter_foc(self):
+        self.__enter_foc_button = Button(self.__root, text = 'Enter ', command = self.enter_foc_button_callback)
+        self.__enter_foc_button.grid(row = 3, column=3, sticky = 'n')
+
+    def enter_foc_button_callback(self):
+        if not self.check_box_var_foc.get():
+            return
+
+        entry_min = self.__entry_foc_minute.get()
+        entry_hour = self.__entry_foc_hour.get()
+
+        if not self.is_entries_valid(entry_min=entry_min, entry_h=entry_hour):
+            self.__entry_foc_hour.delete(0, END)
+            self.__entry_foc_minute.delete(0, END)
+
+            self.__hour_var.set(str(self.__default_hour_value))
+            self.__minute_var.set(str(self.__default_min_value))
+            return
+
+
+        self.__hour_var.set(entry_hour)
+        self.__minute_var.set(entry_min)
+        entry_min = int(entry_min)
+        entry_hour = int(entry_hour)
+        self.__gui.set_run_all_foc_at_time(bool_run=True, timer_hour=entry_hour, timer_minute=entry_min)
+        print(entry_hour, entry_min)
+
+
+
+    def is_entries_valid(self, entry_min: str, entry_h: str):
+        if not entry_min.isdigit() or not entry_h.isdigit():
+            return
+
+        entry_min = int(entry_min)
+        entry_h = int(entry_h)
+
+        if entry_h > 23 or entry_min>59:
+            return
+
+        return True
+
     def create_theme_check_box(self):
         self.check_box_var = BooleanVar()
         self.__theme_check_box = Checkbutton(self.__root, text = 'Dark Mode', variable= self.check_box_var, command = self.theme_check_box_callback)

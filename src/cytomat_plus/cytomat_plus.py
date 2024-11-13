@@ -15,7 +15,6 @@ class CytomatPlus(Cytomat):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
         self.db = DB()
-        self.execute_error = None
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
 
@@ -36,10 +35,13 @@ class CytomatPlus(Cytomat):
         for command in command_list:
             self.wait_until_not_busy(timeout, poll_interval)
             try:
+                print("start command")
                 command()
                 self.wait_until_not_busy(timeout = timeout, poll_intervall = poll_interval)
+                print("end command")
             except Exception as e:
                 self.plate_handler.initialize()
+                return e
 
     def read_barcode(self):
         self.scanner.query_for_codes()

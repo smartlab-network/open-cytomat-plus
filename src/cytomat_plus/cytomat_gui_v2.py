@@ -1,7 +1,9 @@
+from math import e
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from tkinter import *
 from tkinter.ttk import Progressbar
+from turtle import update
 from cytomat_plus.db import DB
 from .cytomat_plus import CytomatPlus
 from cytomat.parameters import Parameters
@@ -25,7 +27,7 @@ class GUI():
         self.__cytomat = CytomatPlus(self.__parameters.COM_port)
         self.__DB = DB()
 
-        self.__manager_settings = ManagerSettings(db = self.__DB, root = self.__root)
+        self.__manager_settings = ManagerSettings(db = self.__DB, root = self.__root, gui = self)
         self.__manager_settings.create_overview()
 
         self.__interrupted: bool = False
@@ -37,6 +39,7 @@ class GUI():
         #contains all slots where role = 0 in form of a dictionary 
         self.__db_data: list[dict] = self.__DB.get_rows_role_dict(role = 0)
         self.check_if_transfer_occupied()
+        self.after_id_2 = None
 
     def get_root(self):
         return self.__root
@@ -48,6 +51,7 @@ class GUI():
 
     def get_cytomat_status(self):
         return self.__cytomat.get_status()
+
 
     """
     Creates Overview consisting of 4 headers and n rows x 6 columns of witch 3 are Data and 3 commands
@@ -106,6 +110,55 @@ class GUI():
 
     """
     """
+    def set_run_all_foc_at_time(self, bool_run: bool = False, timer_hour: int = 3, timer_minute: int = 0, time_buffer: int = 5):
+        if bool_run is True:
+            self.__runned_all_foc = False
+            self.check_time_run_all_foc(timer_hour=timer_hour, timer_minute=timer_minute, time_buffer=time_buffer)
+
+        else:
+            if self.after_id_2 is not None:
+                self.__root.after_cancel(self.after_id_2)
+
+    def check_time_run_all_foc(self, timer_hour, timer_minute, time_buffer: int = 5):
+        if not self.__root.winfo_exists():
+            return
+
+        time_now = datetime.now()
+
+        midnight = datetime(time_now.year, time_now.month, time_now.day)
+        timer = midnight + timedelta(hours=timer_hour, minutes=timer_minute)
+
+        time_buffer_delta = timedelta(minutes=time_buffer)
+
+        if timer <= time_now <= timer + time_buffer_delta:
+            if self.__runned_all_foc is False:
+                self.__runned_all_foc = True
+                self.run_all_foc()
+
+        if time_now > timer + time_buffer_delta:
+            self.__runned_all_foc = False
+
+        self.after_id_2 = self.__root.after(10000, lambda: self.check_time_run_all_foc(timer_hour, timer_minute, time_buffer))
+
+    def run_all_foc(self):
+        self.set_busy_state(True)
+        data_rows: list[dict] = self.__DB.get_rows_role_dict(role = 0)
+
+        for data in data_rows:
+            if data['plate'] is None:
+                continue
+            slot = data['slot']
+            plate = data['plate']
+            print(f"slot: {slot}, plate: {plate}")
+            try:
+                self.task_manager(self.__cytomat.plate_handler.get_plate_do_measurement_bring_back_plate(slot_a = slot, plate = plate))
+
+            except Exception as e:
+                print(f'execute canceled due to: {e}')
+
+        self.set_busy_state(False)
+        self.busy_v = False
+        self.update_overview()
 
     """
     every 100ms the function calls itself as long the main window exists(without blocking the main thread) and checks if the transfer station state has changed. 
@@ -128,6 +181,9 @@ class GUI():
     def on_close(self):
         if self.after_id is not None:
             self.__root.after_cancel(self.after_id)
+
+        if self.after_id_2 is not None:
+            self.__root.after_cancel(self.after_id_2)
         self.__root.destroy()
 
     """
@@ -335,8 +391,11 @@ class GUI():
         self.__root.update()
 
     def is_progress_window_exists(self)->bool:
-        return self.__progress_window.winfo_exists()
+        try:
+            return self.__progress_window.winfo_exists()
 
+        except Exception:
+            return False
     """
     A loop with checks if the Queue, wich the main thread and the "Cytomat execute thread" are using to communicate,
     has been updated and then Updates the Progress window
@@ -367,7 +426,6 @@ class GUI():
             if error != None:
                 print(error)
                 print("error")
-                self.__cytomat.execute_error = None
                 self.error_handler(error)
                 return
 
@@ -377,13 +435,13 @@ class GUI():
                 self.__progress_window.update()
             time.sleep(1)
 
-        print("done")
+        print("done id: task_manager")
         task_completed = True
         return print(task_completed)
 
     def error_handler(self, error):
         print(error)
-        self.error_raised = True
+        #TODO: Error handling
 
 
     """

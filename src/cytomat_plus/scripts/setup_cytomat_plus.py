@@ -1,8 +1,7 @@
-﻿import shutil
-import os
-import sys
-from pathlib import Path
+﻿from pathlib import Path
 from .create_db import create_db
+from cytomat.scripts import setup_cytomat
+import os
 
 def get_config_dir():
     return Path('C:/ProgramData/Cytomat')
@@ -37,6 +36,7 @@ def setupt_config_dir():
                     choose the Path: 'C:/ProgrammData/Cytomat/slots.db'""")
         
 def post_install():
+    setup_cytomat.post_install()
     setupt_config_dir()
 
 if __name__ == '__main__':

@@ -402,3 +402,5 @@ FodyWeavers.xsd
 *.db-wal
 /src/venv
 /src/build/run_gui
+/venv
+/dist
