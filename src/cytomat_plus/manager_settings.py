@@ -1,10 +1,10 @@
-from cgitb import text
 from tkinter import *
 from cytomat.utils import lazy_load_config_file
 from cytomat.scripts.setup_cytomat import get_config_dir
 from .manage_settings.manager_slots import ManagerSlots
 from .manage_settings.manager_config_file import ManagerConfigFile
 from sqlite3 import IntegrityError
+from typing import  Optional
 import tkinter.font
 
 class ManagerSettings:
@@ -260,15 +260,12 @@ class ManagerSettings:
                  
             except IntegrityError:
                 continue
-
-
         #Create Rows to Setup Slots
-        
     def submit_callback(self):
         pass
     
     
-class ManagerSettingsTop():
+class ManagerSettingsTop:
     __root: Toplevel
     def __init__(self, root, db, config_path, config_data):
         self.__root = Toplevel(root)
@@ -278,8 +275,16 @@ class ManagerSettingsTop():
         self.__db = db
         self.__config_data_json = config_data
         self.__config_path = config_path
+
+        self.__right_frame: Optional[Frame] = None
+        self.__left_frame: Optional[Frame] = None
+
+        self.__manager_config: Optional[ManagerConfigFile] = None
+        self.__manager_slots: Optional[ManagerSlots] = None
+
+        self.__theme_pack: Optional[dict] = None
         self.setup_frames()
-        
+
     def get_root(self):
         return self.__root
         
@@ -289,8 +294,7 @@ class ManagerSettingsTop():
         
         self.__manager_config.create_overview()
         self.__manager_slots.create_overview()
-        
-        
+
     def setup_frames(self):
         self.__left_frame = Frame(self.__root)
         self.__left_frame.grid(row = 0, column = 0, sticky = 'nsew')
@@ -305,4 +309,4 @@ class ManagerSettingsTop():
     def applay_theme_pack(self, theme_pack):
         self.__theme_pack = theme_pack
         self.__manager_config.aplay_theme_pack(theme_pack = self.__theme_pack)
-        self.__manager_slots.aplay_theme_pack(theme_pack = self.__theme_pack)
+        self.__manager_slots.apply_theme_pack(theme_pack = self.__theme_pack)

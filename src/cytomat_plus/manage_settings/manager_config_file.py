@@ -1,12 +1,13 @@
 from tkinter import *
 import tkinter.font
 import json
+from typing import Optional
 from re import match
 from types import NoneType
-from cytomat_plus.db import DB
+from ..db import DB
 #from cytomat_plus.scripts.setup_cytomat_plus import get_config_dir
 
-class ManagerConfigFile():
+class ManagerConfigFile:
     __root: Frame
     __db: DB
     def __init__(self, root, config_directory_path, data, db: DB) -> None:
@@ -14,8 +15,14 @@ class ManagerConfigFile():
         self.__data = data
         self.__db = db
         self.__config_directory_path = config_directory_path
+
+        self.__row_obj_list = []
+        self.__header_config: Optional[Label] = None
+        self.__warning_Label: Optional[Label] = None
+        self.__theme_pack: Optional[dict] = None
+
         self.create_overview()
-        
+
     def create_overview(self):
         self.set_grid_settings()
         self.create_header_config()
@@ -39,14 +46,14 @@ class ManagerConfigFile():
         self.__root.grid_columnconfigure(0, weight=2)
         self.__root.grid_columnconfigure(1, weight=2)
         self.__root.grid_columnconfigure(2, weight=1)
-        
+
     def determine_use_case(self, key):
         if 'slot' in key:
             return 'slot'
-        
+
         if key == 'COM_port':
             return 'COM_port'
-        
+
         return 'parameter'
 
     def aplay_theme_pack(self, theme_pack: dict):
@@ -73,7 +80,7 @@ class ManagerConfigFile():
                                             file_path = self.__config_directory_path, use_case= use_case, db = self.__db)
             self.__row_obj_list.append(row_obj)
         
-class ConfigFileRow():
+class ConfigFileRow:
     __root: Frame
     __db: DB
     def __init__(self, root: Frame, file_path, key, value, type, row_idx, data, db, use_case):
@@ -87,6 +94,11 @@ class ConfigFileRow():
         self.__file_path = file_path
         self.__db = db
         self.__db.get_slots()
+
+        self.__row_label: Optional[Label] = None
+        self.__row_entry: Optional[Entry] = None
+        self.__enter_button: Optional[Button] = None
+        self.entry: Optional[str] = None
         self.create_row()
 
     def create_row(self):
@@ -124,7 +136,7 @@ class ConfigFileRow():
         print(f"entry: {self.entry}")
         print(f"value: {self.__value}")
         
-        if not self.is_entry_vaild(entry = self.entry):
+        if not self.is_entry_valid(entry = self.entry):
             self.__row_entry.delete(0, END)
             if self.__value is not None:
                 self.__row_entry.insert(0, self.__value)
@@ -141,10 +153,9 @@ class ConfigFileRow():
         self.write_into_json_file(self.__data)
         
         print(f"""
-              used_slots: {self.used_slots()})
+              used_slots: {self.get_used_slots()})
               """)
-    
-        
+
     def slot_entry_changes(self, old_slot, entry):
         print("do slot changes")
         if entry is None:
@@ -160,7 +171,7 @@ class ConfigFileRow():
    
     """
     """
-    def is_entry_vaild(self, entry: str):
+    def is_entry_valid(self, entry: str):
         if entry == self.__value:
             return False
         
@@ -202,22 +213,27 @@ class ConfigFileRow():
         if int(entry) < 1:
             return
         
-        if int(entry) in self.used_slots():
+        if int(entry) in self.get_used_slots():
             print("entry invalid")
             return
 
         self.entry = int(entry)
-        print("entry valid")
         return True
         
-    def is_entry_valid_comport(self, entry):
-        #regular expression if the entry is for the COMPort: COM'int'
+    def is_entry_valid_comport(self, entry: str) -> bool:
+        """
+        Checks if the entry for comport is valid by using s regular expression: COM'int'
+
+        Parameters
+        ----------
+        entry : str
+            entry out of Entry comport widget
+        """
         comp = r"^COM\d+$" 
             
         if not bool(match(comp, entry)):
             print("invalid COMport")
-            return
-        
+            return False
         return True
             
     """
@@ -229,17 +245,14 @@ class ConfigFileRow():
     """
     database actions
     """
-    def db_delete_slot(self, slot):
-        print('delete')
+    def db_delete_slot(self, slot) -> None:
         self.__db.delete_row(slot = slot)
         
-    def db_insert_new_slot(self, slot, role):
-        print('insert')
+    def db_insert_new_slot(self, slot, role) -> None:
         self.__db.insert_new_row(slot = slot, role = role)
         
-    def db_update_slot(self, new_slot, old_slot):
-        print('update')
+    def db_update_slot(self, new_slot, old_slot) -> None:
         self.__db.update_slot(new_slot = new_slot, old_slot=old_slot)
         
-    def used_slots(self):
+    def get_used_slots(self)->list[int]:
         return self.__db.get_slots()

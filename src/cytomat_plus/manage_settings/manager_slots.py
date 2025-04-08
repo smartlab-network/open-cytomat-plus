@@ -1,5 +1,6 @@
 from tkinter import *
-from cytomat_plus.db import DB
+from ..db import DB
+from typing import Optional, Any
 
 class ManagerSlots():
     __root: Frame
@@ -10,9 +11,16 @@ class ManagerSlots():
         self.__row_obj_list = []
 
         # dict: key: tupel(start: int, end: int), value: SlotsRow()
-        self.__dict_of_rows: dict[SlotsRow] = {}
+        self.__dict_of_rows: dict = {}
         self.__reserved_slots = self.__db.get_roled_slots()
         self.__all_slots_list: list = self.__db.get_unroled_slots()
+
+        self.__header_slots: Optional[Label] = None
+        self.__entry_bottom: Optional[Entry] = None
+        self.__entry_top: Optional[Entry] = None
+        self.__label_middle: Optional[Label] = None
+        self.__entry_upper: Optional[Entry] = None
+        self.__button_enter: Optional[Button] = None
 
     def create_overview(self):
         self.set_grid_settings()
@@ -26,14 +34,16 @@ class ManagerSlots():
         
     def create_entry_area(self):
         y = 12
+        entry_bottom = Variable(value='bottom')
+        entry_upper = Variable(value='upper')
         
-        self.__entry_bottom = Entry(self.__root, textvariable = 'bottom', justify = 'center')
+        self.__entry_bottom = Entry(self.__root, textvariable = entry_bottom, justify = 'center')
         self.__entry_bottom.grid(row = 1, column = 0, sticky = 'nsew', ipady = y)
         
         self.__label_middle = Label(self.__root, text = '-', font=('Helvetica', 14))
         self.__label_middle.grid(row= 1, column = 1, sticky = 'nsew', ipady = y)
         
-        self.__entry_upper = Entry(self.__root, textvariable = 'upper', justify = 'center')
+        self.__entry_upper = Entry(self.__root, textvariable = entry_upper, justify = 'center')
         self.__entry_upper.grid(row = 1, column = 2, sticky = 'nsew', ipady = y)
     
         self.__button_enter = Button(self.__root, text = 'Enter', command = self.enter_button_callback)
@@ -50,7 +60,15 @@ class ManagerSlots():
         self.__root.columnconfigure(2, weight = 2)
         self.__root.columnconfigure(3, weight = 1)
         
-    def aplay_theme_pack(self, theme_pack: dict):
+    def apply_theme_pack(self, theme_pack: dict) -> None:
+        """
+        applies theme pack by decoding given theme pack dictionary and configure tkinter widgets
+
+        Parameters
+        ----------
+        theme_pack: dict
+            dictionary with
+        """
         self.__theme_pack = theme_pack
         bg = theme_pack['bg']
         fg = theme_pack['fg']
@@ -153,7 +171,7 @@ class ManagerSlots():
             self.__db.insert_new_row(slot)
 
 
-class SlotsRow():
+class SlotsRow:
     def __init__(self, root: Toplevel, bottom: int, upper, row_idx: int) -> None:
         self.__root = root
         self.__bottom = bottom

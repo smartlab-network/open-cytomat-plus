@@ -146,7 +146,7 @@ class PlateHandlerPlus(PlateHandler):
     def move_plate_from_transfer_station_to_slot_v2(self):
         pass
 
-    def inverted_move_plate_from_transfer_station_to_slot_v2(self):
+    def inverted_move_plate_from_transfer_station_to_slot_v2(self, slot):
         pass
 
     def move_plate_from_slot_a_to_slot_b(self, slot_a: int, slot_b:int):
@@ -197,3 +197,6 @@ class PlateHandlerPlus(PlateHandler):
             lambda: print(1)]
 
         return command_list
+
+    def inverted_move_plate_from_slot_to_transfer_station_v2(self, slot):
+        pass

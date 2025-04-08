@@ -1,8 +1,8 @@
 from cytomat.cytomat import Cytomat
-from cytomat.status import OverviewStatus
+from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from .plate_handler_plus import PlateHandlerPlus
 from .db import DB
-from typing import Union
+from typing import Union, Callable
 #from ws_barcode_scanner import BarcodeScanner
 import time
 
@@ -28,7 +28,7 @@ class CytomatPlus(Cytomat):
             time.sleep(poll_intervall)
             status = self.overview_status
 
-    def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5):
+    def execute(self, command_list: list[Callable[[], PlateShuttleSystemStatus]], timeout: float = 30, poll_interval: float = 0.5) -> None :
         if not isinstance(command_list, list):
             command_list = [command_list]
 
@@ -41,10 +41,10 @@ class CytomatPlus(Cytomat):
                 print("end command")
             except Exception as e:
                 self.plate_handler.initialize()
-                return e
+                raise e
 
     def read_barcode(self):
         self.scanner.query_for_codes()
 
-    def get_status(self):
+    def get_status(self)->OverviewStatus:
         return self.overview_status
