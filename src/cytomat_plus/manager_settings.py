@@ -9,13 +9,13 @@ import tkinter.font
 
 class ManagerSettings():
     __root: Toplevel
-    def __init__(self, db, root, gui): 
+    def __init__(self, db, root, gui):
         self.__root = Toplevel(root)
         self.__root.title('Setting Manager')
         self.__root.geometry('1280x720')
         self.__root.withdraw()
         self.__db = db
-        self.__gui: GUI = gui
+        self.__gui: GUI = gui # type: ignore
 
         #from utils file
         self.__config_data_json: dict = lazy_load_config_file()
@@ -25,6 +25,8 @@ class ManagerSettings():
         self.sync_db_with_config_file()
         self.__root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.check_box_var_foc = BooleanVar()
+        self.init_theme_pack()
+        self.set_theme_pack('bright')
     
     def get_root(self):
         return self.__root
@@ -38,6 +40,7 @@ class ManagerSettings():
     
     def create_overview(self):
         self.set_grid_settings()
+        self.create_color_label()
         self.create_enter_label()
         self.create_button_gui()
         self.create_button_settings()
@@ -45,15 +48,17 @@ class ManagerSettings():
         self.create_all_foc_check_box()
         self.create_entry_box_foc()
         self.create_enter_foc()
-        self.__theme_pack = self.set_theme('light')
+
+        #Ttheme pack is initialized in constructor
         self.aplay_theme_settings(self.__theme_pack)
         
     def set_grid_settings(self):
-        self.__root.rowconfigure(0, weight = 2)
-        self.__root.rowconfigure(1, weight = 2)
-        self.__root.rowconfigure(2, weight = 2)
-        self.__root.columnconfigure(0, weight = 3)
-        self.__root.columnconfigure(1, weight = 3)
+        self.__root.rowconfigure(0, weight = 1)
+        self.__root.rowconfigure(1, weight = 1)
+        self.__root.rowconfigure(2, weight = 1)
+        self.__root.rowconfigure(3, weight = 1)
+        self.__root.columnconfigure(0, weight = 4)
+        self.__root.columnconfigure(1, weight = 1)
         self.__root.columnconfigure(2, weight = 1)
         self.__root.columnconfigure(3, weight = 1)
         self.__root.columnconfigure(4, weight = 1)
@@ -61,11 +66,11 @@ class ManagerSettings():
     def create_enter_label(self):
         font = tkinter.font.Font(family = 'Times New Roman', size = 14)
         
-        self.__enter_label = Label(self.__root, text = 'Enter Settings', font=font)
-        self.__enter_label.grid(row=0, column=0, sticky = 'ew')
+        self.__enter_label_settings = Label(self.__root, text = 'Enter Settings', font=font)
+        self.__enter_label_settings.grid(row=0, column=0)
         
         self.__enter_label_gui = Label(self.__root, text = 'Enter Cytomat GUI', font = font)
-        self.__enter_label_gui.grid(row = 0, column=1, sticky='ew')
+        self.__enter_label_gui.grid(row = 2, column=0)
         
     def create_button_settings(self):
         self.__button_settings = Button(self.__root, text = 'Enter', command = self.settings_button_callback)
@@ -73,7 +78,7 @@ class ManagerSettings():
         
     def create_button_gui(self):
         self.__button_gui = Button(self.__root, text = 'Enter', command = self.gui_button_callback)
-        self.__button_gui.grid(row = 1, column=1, ipadx = 40, ipady = 10, sticky='n')
+        self.__button_gui.grid(row = 3, column=0, ipadx = 40, ipady = 10, sticky='n')
         
     def settings_button_callback(self):
         self.create_top_level_window()
@@ -83,39 +88,51 @@ class ManagerSettings():
 
     def create_all_foc_check_box(self):
         self.check_box_var_foc = BooleanVar()
-        self.__theme_check_box = Checkbutton(self.__root, text = 'Run all foc at time', variable= self.check_box_var_foc, command = self.all_foc_check_box_callback)
-        self.__theme_check_box.grid(row = 1, column=2, sticky = 'n')
+        self.__check_box_run_foc = Checkbutton(self.__root, text = 'Run all foc at time', variable= self.check_box_var_foc, command = self.all_foc_check_box_callback)
+        self.__check_box_run_foc.grid(row = 1, column=1, sticky='w')
 
     def all_foc_check_box_callback(self):
         if self.check_box_var_foc.get():
             self.__entry_foc_hour.config(state='normal', textvariable=self.__hour_var)
             self.__entry_foc_minute.config(state='normal', textvariable = self.__minute_var)
+            self.__button_enter_foc.config(state='normal')
         else:
-            self.__entry_foc_hour.config(textvariable=None)
-            self.__entry_foc_minute.config(textvariable=None)
-            self.__entry_foc_hour.config(state='disabled')
-            self.__entry_foc_minute.config(state='disabled')
+            text_var_dis = StringVar(value='')
+            self.__entry_foc_hour.config(textvariable=text_var_dis, state='disabled')
+            self.__entry_foc_minute.config(textvariable=text_var_dis, state='disabled')
+            self.__button_enter_foc.config(state='disabled')
             self.__gui.set_run_all_foc_at_time(False)
 
     def create_entry_box_foc(self):
         self.__default_hour_value = 3
         self.__hour_var = StringVar(value = str(self.__default_hour_value))
 
+        self.__label_foc_hour = Label(self.__root,  text='hour')
+        self.__label_foc_hour.grid(row=1, column=1, sticky='sw')
+
         self.__entry_foc_hour = Entry(self.__root, state='disabled')
-        self.__entry_foc_hour.grid(row = 2, column = 2, sticky='n')
+        self.__entry_foc_hour.grid(row = 2, column = 1, sticky='nwe')
 
         self.__default_min_value = 0
         self.__minute_var = StringVar(value = str(self.__default_min_value))
 
-        self.__entry_foc_minute = Entry(self.__root, state='disabled')
-        self.__entry_foc_minute.grid(row = 2, column = 4, sticky='n')
+        self.__label_foc_minute = Label(self.__root, text='minute')
+        self.__label_foc_minute.grid(row=1, column=3, sticky='sw')
 
-        self.__middle_text = Label(self.__root, text = ':')
-        self.__middle_text.grid(row = 2, column = 3, sticky='n')
+        self.__entry_foc_minute = Entry(self.__root, state='disabled')
+        self.__entry_foc_minute.grid(row = 2, column = 3, sticky='nwe')
+
+        self.__label_middle = Label(self.__root, text = ':')
+        self.__label_middle.grid(row = 2, column = 2, sticky='new', ipadx=10)
+
+    def create_color_label(self):
+        self.__color_label = Label(self.__root, bg = 'red')
+        #TODO place label
+
 
     def create_enter_foc(self):
-        self.__enter_foc_button = Button(self.__root, text = 'Enter ', command = self.enter_foc_button_callback)
-        self.__enter_foc_button.grid(row = 3, column=3, sticky = 'n')
+        self.__button_enter_foc = Button(self.__root, text = 'Enter ', command = self.enter_foc_button_callback, state='disabled')
+        self.__button_enter_foc.grid(row = 1, column=3, rowspan=3, sticky = 'e')
 
     def enter_foc_button_callback(self):
         if not self.check_box_var_foc.get():
@@ -156,49 +173,71 @@ class ManagerSettings():
 
     def create_theme_check_box(self):
         self.check_box_var = BooleanVar()
-        self.__theme_check_box = Checkbutton(self.__root, text = 'Dark Mode', variable= self.check_box_var, command = self.theme_check_box_callback)
-        self.__theme_check_box.grid(row = 0, column=2)
+        self.__check_box_theme = Checkbutton(self.__root, text = 'Dark Mode', variable= self.check_box_var, command = self.theme_check_box_callback)
+        self.__check_box_theme.grid(row = 0, column=1, sticky='sw')
         
     def theme_check_box_callback(self):
         if self.check_box_var.get():
-            self.__theme_pack = self.set_theme('dark')
+            self.set_theme_pack('dark')
         else:
-            self.__theme_pack = self.set_theme('light')
+            self.set_theme_pack('bright')
             
         self.aplay_theme_settings(self.__theme_pack)
     
-    def set_theme(self, theme):
-        theme_pack = {}
+    def set_theme_pack(self, theme):        
+        self.__theme_pack = self.get_theme_pack(theme)
+
+
+    def get_theme_pack(self, theme):
         if theme == 'dark':
-            theme_pack['family'] = 'dark'
-            theme_pack['entry'] = '#616161'
-            theme_pack['button'] = '#424242'
-            theme_pack['fg'] = 'white'
-            theme_pack['bg'] = '#454545'
-            theme_pack['header'] = '#707070'
-            
-        else:
-            theme_pack['family'] = 'light'
-            theme_pack['entry'] = 'lightgrey'
-            theme_pack['button'] = 'white'
-            theme_pack['fg'] = 'black'
-            theme_pack['bg'] = '#E5E5E5'
-            theme_pack['header'] = '#BDBDBD'
-            
-        return theme_pack
+            return self.__theme_pack_dark
+        
+        if theme == 'bright':
+            return self.__theme_pack_bright
+        
+    def init_theme_pack(self):
+        self.__theme_pack_dark = {}
+        self.__theme_pack_dark['family'] = 'dark'
+        self.__theme_pack_dark['entry'] = '#616161'
+        self.__theme_pack_dark['button'] = '#424242'
+        self.__theme_pack_dark['fg'] = 'white'
+        self.__theme_pack_dark['bg'] = '#454545'
+        self.__theme_pack_dark['header'] = '#707070'
+        self.__theme_pack_dark['check_box'] = '#626969'
+        self.__theme_pack_dark['label'] = '#a2a6a4'
+
+        self.__theme_pack_bright = {}
+        self.__theme_pack_bright['family'] = 'bright'
+        self.__theme_pack_bright['entry'] = 'lightgrey'
+        self.__theme_pack_bright['button'] = 'white'
+        self.__theme_pack_bright['fg'] = 'black'
+        self.__theme_pack_bright['bg'] = '#E5E5E5'
+        self.__theme_pack_bright['header'] = '#BDBDBD'
+        self.__theme_pack_bright['check_box'] = '#E5E5E5'
+        self.__theme_pack_bright['label'] =  '#dad6cb'
+
     
     def aplay_theme_settings(self, theme_pack: dict):
         bg = theme_pack['bg']
         fg = theme_pack['fg']
         entry = theme_pack['entry']
         button = theme_pack['button']
+        check_box = theme_pack['check_box']
+        label = theme_pack['label']
         
         self.__root.config(bg=bg)
         self.__button_settings.config(bg = button, fg = fg)
         self.__button_gui.config(bg = button, fg = fg)
-        self.__enter_label.config(fg = fg, bg = bg)
+        self.__enter_label_settings.config(fg = fg, bg = bg)
         self.__enter_label_gui.config(bg = bg, fg = fg)
-        
+        self.__check_box_theme.config(bg = check_box, fg = fg)
+        self.__check_box_run_foc.config(bg = check_box, fg = fg)
+        self.__label_foc_hour.config(bg = bg, fg = fg)
+        self.__label_foc_minute.config(bg = bg, fg = fg)
+        self.__button_enter_foc.config(bg = button, fg  = fg)
+        self.__label_middle.config(bg = bg, fg = fg)
+
+
         try:
             self.top_level.applay_theme_pack(theme_pack=self.__theme_pack)
             
