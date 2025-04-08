@@ -4,11 +4,13 @@ from datetime import datetime, timedelta
 from tkinter import *
 from tkinter.ttk import Progressbar
 from cytomat.parameters import Parameters
+from cytomat.status import OverviewStatus
+
 from .manager_settings import ManagerSettings
 from .db import DB
 from .cytomat_plus import CytomatPlus
 
-class GUI():
+class GUI:
     __root: Tk
     __cytomat: CytomatPlus
     __DB: DB
@@ -45,8 +47,23 @@ class GUI():
         self.__header_2: Label = Label(self.__root)
         self.__header_3: Label = Label(self.__root)
         self.__header_4: Label = Label(self.__root)
-
         self.__setting_button = Button(self.__root)
+
+        self.__ran_all_foc = False
+
+        self.__insert_window = Toplevel(master=self.__root)
+        self.year = StringVar()
+        self.month = StringVar()
+        self.day = StringVar()
+        self.index_ = StringVar()
+
+        self.wait_for_submit = IntVar()
+        self.submit_insert = False
+
+        self.__progress_window = Toplevel(master=self.__root)
+        self.__progressbar = Progressbar(self.__progress_window)
+        self.__status_label = Label(self.__progress_window)
+        self.__pause_btn = Button(self.__progress_window)
 
 
     def get_root(self):
@@ -59,11 +76,12 @@ class GUI():
         Parameters
         ----------
         busy: bool
+            represents if the GUI/Cytomat is in a busy state
         """
         for row in self.__list_of_row_objects:
             row.busy(busy)
 
-    def get_cytomat_status(self) -> None:
+    def get_cytomat_status(self) -> OverviewStatus:
         return self.__cytomat.get_status()
 
     def create_overview(self) -> None:
@@ -134,16 +152,46 @@ class GUI():
 
     """
     """
-    def set_run_all_foc_at_time(self, bool_run: bool = False, timer_hour: int = 3, timer_minute: int = 0, time_buffer: int = 5):
+    def set_run_all_foc_at_time(self, bool_run: bool = False, timer_hour: int = 3, timer_minute: int = 0, time_buffer: int = 5) -> None:
+        """
+        controls the check_time_run_all_foc to run the run_all_foc at a specific time. Gets called in ManagerSettings class
+
+        Parameters
+        ----------
+        bool_run: bool
+            should the run all foc run
+
+        timer_hour: int
+            at what hour should run_all_foc run
+
+        timer_minute: int
+            at what minute should run_all_foc run
+
+        time_buffer: int
+            how many minutes of buffer should run_all_foc have to run(default 5 min)
+        """
         if bool_run is True:
-            self.__runned_all_foc = False
+            self.__ran_all_foc = False
             self.check_time_run_all_foc(timer_hour=timer_hour, timer_minute=timer_minute, time_buffer=time_buffer)
 
-        else:
-            if self.after_id_2 is not None:
-                self.__root.after_cancel(self.after_id_2)
+        elif self.after_id_2 is not None:
+            self.__root.after_cancel(self.after_id_2)
 
-    def check_time_run_all_foc(self, timer_hour, timer_minute, time_buffer: int = 5):
+    def check_time_run_all_foc(self, timer_hour, timer_minute, time_buffer: int = 5) -> None:
+        """
+        checks if current time is in the interval of given time plus buffer, if so run_all_foc is called else it recalls itself with a delay of 10000ms
+
+        Parameters
+        ----------
+         timer_hour: int
+            at what hour should run_all_foc run
+
+        timer_minute: int
+            at what minute should run_all_foc run
+
+        time_buffer: int
+            how many minutes of buffer should run_all_foc have to run(default 5 min)
+        """
         if not self.__root.winfo_exists():
             return
 
@@ -155,16 +203,19 @@ class GUI():
         time_buffer_delta = timedelta(minutes=time_buffer)
 
         if timer <= time_now <= timer + time_buffer_delta:
-            if self.__runned_all_foc is False:
-                self.__runned_all_foc = True
+            if self.__ran_all_foc is False:
                 self.run_all_foc()
+                self.__ran_all_foc = True
 
         if time_now > timer + time_buffer_delta:
-            self.__runned_all_foc = False
+            self.__ran_all_foc = False
 
         self.after_id_2 = self.__root.after(10000, lambda: self.check_time_run_all_foc(timer_hour, timer_minute, time_buffer))
 
-    def run_all_foc(self):
+    def run_all_foc(self) -> None:
+        """
+        loops through every row in Database and lets the task_manager execute measurement. In the meantime the GUI is blocked/busy state True
+        """
         self.set_busy_state(True)
         data_rows: list[dict] = self.__DB.get_rows_role_dict(role = 0)
 
@@ -184,11 +235,11 @@ class GUI():
         self.busy_v = False
         self.update_overview()
 
-    """
-    every 100ms the function calls itself as long the main window exists(without blocking the main thread) and checks if the transfer station state has changed. 
-    If so the function updates the overview 
-    """
     def check_if_transfer_occupied(self):
+        """
+        every 100ms the function calls itself as long the main window exists(without blocking the main thread) and checks if the transfer station state has changed.
+        If so the function updates the overview
+        """
         if not self.__root.winfo_exists():
             return
 
@@ -199,10 +250,10 @@ class GUI():
 
         self.after_id = self.__root.after(25, self.check_if_transfer_occupied)
 
-    """
-    It kills all the backround operations to close the main window properly without raising an error(just check_if_transfer_occupied)
-    """
     def on_close(self):
+        """
+        It kills all the background operations to close the main window properly without raising an error
+        """
         if self.after_id is not None:
             self.__root.after_cancel(self.after_id)
 
@@ -210,11 +261,15 @@ class GUI():
             self.__root.after_cancel(self.after_id_2)
         self.__root.destroy()
 
-    """
-    creates a window to insert new plates. It consits of a year, month, day and index Entry, wich can be in- or decresed by an plus or minus button.
-    """
     def create_insert_new_plate_window(self, slot):
-        self.__insert_window = Toplevel(master = self.__root)
+        """
+        creates a window to insert new plates. It consists of a year, month, day and index Entry, which can be in- or decresed by a plus or minus button.
+
+        Parameters
+        ----------
+        slot: int
+            slot number to insert new plate
+        """
         self.__insert_window.title('insert window')
         self.__insert_window.geometry('1000x400+400+400')
 
@@ -229,11 +284,6 @@ class GUI():
         self.__insert_window.rowconfigure(1, weight=1)
         self.__insert_window.rowconfigure(2, weight=1)
         self.__insert_window.rowconfigure(2, weight=1)
-
-        self.year = StringVar()
-        self.month = StringVar()
-        self.day = StringVar()
-        self.index_ = StringVar()
 
         current_year = datetime.now().year
         current_month = datetime.now().month
@@ -287,8 +337,6 @@ class GUI():
         idx_btn_plus.grid(row = 0, column = 3, sticky = 'ew', ipady = 40)
         idx_btn_minus.grid(row=3, column = 3, sticky = 'ew', ipady = 40)
 
-        self.wait_for_submit = IntVar()
-        self.submit_insert = False
         self.__insert_window.protocol('WM_DELETE_WINDOW',self.on_close_insert_window)
 
         self.__insert_window.update()
@@ -306,7 +354,7 @@ class GUI():
         plate_id = self.year.get() + self.month.get() + self.day.get() + self.index_.get()
 
         if self.__DB.is_plate_assigned(plate_id):
-            print("This Plate is allready assigned to a Slot")
+            print("This Plate is already assigned to a Slot")
             return
         self.__DB.assigne_plate(plate_id=plate_id, slot = slot)
         self.close_insert_window()
@@ -314,10 +362,11 @@ class GUI():
         self.submit_insert = True
         self.wait_for_submit.set(1)
 
-    """
-    p_o_m stands for plus or minus, 0 is plus, 1 is minus
-    """
+
     def year_change(self, p_o_m: int):
+        """
+        p_o_m stands for plus or minus, 0 is plus, 1 is minus
+        """
         curr_year = int(self.year.get())
         if p_o_m == 0:
             new_year = curr_year + 1
@@ -375,19 +424,18 @@ class GUI():
     """
     Creates a progress window with opens when a command has been clicked. Consisting of a progress bar, status label and an interrupt button
     """
-    def create_progress_window(self):
-        self.__progress_window = Toplevel(master = self.__root)
+    def create_progress_window(self) -> None:
         self.__progress_window.geometry('800x200+400+400')
         self.__progress_window.title('Progress window')
         #self.__progress_window.overrideredirect(True)
 
-        self.__progressbar = Progressbar(self.__progress_window, maximum=100)
+        self.__progressbar.config(maximum=100)
         self.__progressbar.grid(row = 0, column=0, columnspan=2, padx=5, pady = 50, sticky = 'new', ipadx = 200)
 
-        self.__status_label = Label(self.__progress_window, text = "status")
+        self.__status_label.config(text = "status")
         self.__status_label.grid(row = 0, column=1, columnspan=2, ipadx = 200, pady = 50, sticky = 'sew')
 
-        self.__pause_btn = Button(self.__progress_window, text="Pause", bg = 'red', command = self.pause_btn_callback)
+        self.__pause_btn.config(text="Pause", bg = 'red', command = self.pause_btn_callback)
         self.__pause_btn.grid(row = 0, column = 3, ipadx = 100, ipady = 50, pady = 20, padx=5)
 
         self.__progress_window.update()
@@ -420,19 +468,14 @@ class GUI():
 
         except Exception:
             return False
-    """
-    A loop with checks if the Queue, wich the main thread and the "Cytomat execute thread" are using to communicate,
-    has been updated and then Updates the Progress window
-    """
-    def start_queue_checker(self):
-        self.__status_queue.set_initial_queue_conditions()
-        self.check_status_queue()
 
-    def wait_for_queue_checker_to_end(self):
-        self.__queue_checker_thread.join()
-
-    #Gets a list of commands and gives them each to the Cytomat.execute, to execute them.
     def task_manager(self, task_list)->bool:
+        """
+        Gets a list of commands and executes them in cytomat.execute() one by one while checking if no error or pause has occured.
+        Parameters
+        ----------
+        task_list : list[Callable[[], PlateShuttleSystemStatus]]
+        """
         print("task manager")
         task_completed = None
         for idx, command in enumerate(task_list):

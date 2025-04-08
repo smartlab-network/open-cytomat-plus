@@ -4,11 +4,14 @@ from cytomat.scripts import setup_cytomat
 import os
 
 def get_config_dir():
-    return Path('C:/ProgramData/Cytomat')
+    return setup_cytomat.get_config_dir()
 
-def setupt_config_dir():
+def get_db_path():
+    return get_config_dir() / 'slots.db'
+
+def setup_config_dir():
     config_dir = get_config_dir()
-    db_file = config_dir / 'slots.db'
+    db_file = get_db_path()
 
     try: 
         if not config_dir.exists():
@@ -37,7 +40,7 @@ def setupt_config_dir():
         
 def post_install():
     setup_cytomat.post_install()
-    setupt_config_dir()
+    setup_config_dir()
 
 if __name__ == '__main__':
     post_install()

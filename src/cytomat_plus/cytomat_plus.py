@@ -22,13 +22,13 @@ class CytomatPlus(Cytomat):
         status = self.overview_status
         max_time = timeout
         start_time = time.time()
-        while status.busy:
+        while status.command_executed_device_busy:
             if (time.time()-start_time) >= max_time:
                 raise TimeoutError(f"Device still busy after {max_time} seconds")
             time.sleep(poll_intervall)
             status = self.overview_status
 
-    def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5)-> OverviewStatus:
+    def execute(self, command_list: Union[list[OverviewStatus], OverviewStatus], timeout: float = 30, poll_interval: float = 0.5):
         if not isinstance(command_list, list):
             command_list = [command_list]
 

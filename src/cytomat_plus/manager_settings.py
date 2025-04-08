@@ -7,7 +7,7 @@ from .manage_settings.manager_config_file import ManagerConfigFile
 from sqlite3 import IntegrityError
 import tkinter.font
 
-class ManagerSettings():
+class ManagerSettings:
     __root: Toplevel
     def __init__(self, db, root, gui):
         self.__root = Toplevel(root)
@@ -156,8 +156,6 @@ class ManagerSettings():
         entry_hour = int(entry_hour)
         self.__gui.set_run_all_foc_at_time(bool_run=True, timer_hour=entry_hour, timer_minute=entry_min)
         print(entry_hour, entry_min)
-
-
 
     def is_entries_valid(self, entry_min: str, entry_h: str):
         if not entry_min.isdigit() or not entry_h.isdigit():
