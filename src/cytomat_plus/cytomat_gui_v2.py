@@ -3,12 +3,10 @@ import time
 from datetime import datetime, timedelta
 from tkinter import *
 from tkinter.ttk import Progressbar
-from turtle import update
-from cytomat_plus.db import DB
-from .cytomat_plus import CytomatPlus
 from cytomat.parameters import Parameters
-from cytomat_plus.manager_settings import ManagerSettings
-
+from .manager_settings import ManagerSettings
+from .db import DB
+from .cytomat_plus import CytomatPlus
 
 class GUI():
     __root: Tk
@@ -38,45 +36,65 @@ class GUI():
         self.busy_row: int = None
         #contains all slots where role = 0 in form of a dictionary 
         self.__db_data: list[dict] = self.__DB.get_rows_role_dict(role = 0)
-        self.check_if_transfer_occupied()
+        self.after_id = None
         self.after_id_2 = None
+        self.check_if_transfer_occupied()
+
+        self.__list_of_row_objects: list = []
+        self.__header_1: Label = Label(self.__root)
+        self.__header_2: Label = Label(self.__root)
+        self.__header_3: Label = Label(self.__root)
+        self.__header_4: Label = Label(self.__root)
+
+        self.__setting_button = Button(self.__root)
+
 
     def get_root(self):
         return self.__root
-    
-    #sets all of rows in state busy
-    def set_busy_state(self, busy: bool):
+
+    def set_busy_state(self, busy: bool) -> None:
+        """
+        sets every row to given busy state
+
+        Parameters
+        ----------
+        busy: bool
+        """
         for row in self.__list_of_row_objects:
             row.busy(busy)
 
-    def get_cytomat_status(self):
+    def get_cytomat_status(self) -> None:
         return self.__cytomat.get_status()
 
-
-    """
-    Creates Overview consisting of 4 headers and n rows x 6 columns of witch 3 are Data and 3 commands
-    """
-    def create_overview(self):
+    def create_overview(self) -> None:
+        """
+        Creates Overview contents and sets arrangement settings
+        """
         self.set_dynamic_window_settings()
         self.create_headers()
         self.create_setting_button()
         self.create_row_objects()
 
     #every row in th gui consists of an object of the gui_row class
-    def create_row_objects(self):
-        self.__list_of_row_objects = []
-
+    def create_row_objects(self) -> None:
+        """
+        Creates one row of type gui_row for each row in db_data and adds row object to list
+        """
         for row_idx, data_dict in enumerate(self.__db_data):
             row = GUI_row(row_idx+1, root=self.__root, gui = self, DB = self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker, data = data_dict)
             self.__list_of_row_objects.append(row)
 
-    #every row object is re initialzied
-    def update_overview(self):
+    def update_overview(self) -> None:
+        """
+        each row ist getting flashed with updated db_data content
+        """
         self.__db_data = self.__DB.get_rows_role_dict()
         self.create_row_objects()
 
-    #settings to scale the grid proportional to the window size  
-    def set_dynamic_window_settings(self):
+    def set_dynamic_window_settings(self) -> None:
+        """
+        Overview grid is set proportional to window size
+        """
         self.__root.columnconfigure(0, weight=1)
         self.__root.columnconfigure(1, weight=1)
         self.__root.columnconfigure(2, weight=1)
@@ -86,23 +104,29 @@ class GUI():
 
         for i in range(1, len(self.__db_data) + 1):
             self.__root.rowconfigure(i, weight = 1)
-    
-    def create_headers(self):
+
+    def create_headers(self) -> None:
+        """
+        Defines and places the headers
+        """
         y = 30
-        self.__header_1 = Label(self.__root, text='SlotNumer', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
+        self.__header_1.config(text='SlotNumer', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
         self.__header_1.grid(column=0, row=0, pady = 20, sticky = 'ew', columnspan= 1, ipadx = len('SlotNumber'), ipady=y)
 
-        self.__header_2 = Label(self.__root, text='Role', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
+        self.__header_2.config(text='Role', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
         self.__header_2.grid(column=1, row=0, pady = 20, sticky = 'ew', columnspan= 1, ipadx = len('Role'), ipady=y)
 
-        self.__header_3 = Label(self.__root, text='AssignedPlatePlateId', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
+        self.__header_3.config(text='AssignedPlatePlateId', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
         self.__header_3.grid(column=2, row=0, pady = 20, sticky = 'new', columnspan= 1, ipadx= len('AssignedPlatePlateId'), ipady=y)
 
-        self.__header_4 = Label(self.__root, text='command', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
+        self.__header_4.config(text='command', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5, font=('Helvetica', 16) )
         self.__header_4.grid(column=3, row=0, pady = 20, sticky = 'new', columnspan= 3, ipadx = len('commands'), ipady=y)
 
     def create_setting_button(self):
-        self.__setting_button = Button(self.__root, text = "Settings", command = self.setting_button_callback)
+        """
+        Defines and places the setting Button
+        """
+        self.__setting_button.config(text = "Settings", command = self.setting_button_callback)
         self.__setting_button.grid(row = 0, column = 5, ipadx = 15, ipady = 15, sticky='ne', pady=5)
 
     def setting_button_callback(self):
@@ -166,15 +190,15 @@ class GUI():
     """
     def check_if_transfer_occupied(self):
         if not self.__root.winfo_exists():
-            return 
-    
+            return
+
         transfer_station_occupied = self.get_cytomat_status().transfer_station_occupied
         if self.checker != transfer_station_occupied:
             self.checker = transfer_station_occupied
             self.update_overview()
 
         self.after_id = self.__root.after(25, self.check_if_transfer_occupied)
-    
+
     """
     It kills all the backround operations to close the main window properly without raising an error(just check_if_transfer_occupied)
     """
@@ -283,7 +307,7 @@ class GUI():
 
         if self.__DB.is_plate_assigned(plate_id):
             print("This Plate is allready assigned to a Slot")
-            return 
+            return
         self.__DB.assigne_plate(plate_id=plate_id, slot = slot)
         self.close_insert_window()
         self.update_overview()
@@ -319,7 +343,7 @@ class GUI():
     def day_change(self, p_o_m: int):
         curr_day = int(self.day.get())
         if p_o_m == 0:
-            new_day = curr_day +1 
+            new_day = curr_day +1
         else:
             new_day = curr_day -1
 
@@ -330,7 +354,7 @@ class GUI():
             new_day =31
 
         self.day.set(f'{new_day:02}')
-        
+
     def idx_change(self, p_o_m: int):
         curr_index = self.index_.get()
         curr_ascii = ord(curr_index)
@@ -338,7 +362,7 @@ class GUI():
             new_ascii = curr_ascii + 1
         else:
             new_ascii = curr_ascii - 1
-        
+
         if new_ascii > ord('z'):
             new_index = 'a'
         elif new_ascii < ord('a'):
@@ -359,10 +383,10 @@ class GUI():
 
         self.__progressbar = Progressbar(self.__progress_window, maximum=100)
         self.__progressbar.grid(row = 0, column=0, columnspan=2, padx=5, pady = 50, sticky = 'new', ipadx = 200)
-        
+
         self.__status_label = Label(self.__progress_window, text = "status")
         self.__status_label.grid(row = 0, column=1, columnspan=2, ipadx = 200, pady = 50, sticky = 'sew')
-        
+
         self.__pause_btn = Button(self.__progress_window, text="Pause", bg = 'red', command = self.pause_btn_callback)
         self.__pause_btn.grid(row = 0, column = 3, ipadx = 100, ipady = 50, pady = 20, padx=5)
 
@@ -385,7 +409,7 @@ class GUI():
     def update_progressbar(self, percent: float):
         self.__progressbar['value'] = percent
         self.__root.update_idletasks()
-    
+
     def update_status_label(self, text: str):
         self.__status_label.config(text = text)
         self.__root.update()
@@ -500,7 +524,7 @@ class GUI():
 
     def destroy_display_interrupt(self):
         self.__display_interrupt_acction.destroy()
-    
+
     def create_submit_delete_window(self, plate: str):
         self.submit_delete_wait = IntVar()
 
@@ -513,13 +537,13 @@ class GUI():
         self.__submit_delete_window.rowconfigure(0, weight=1)
         self.__submit_delete_window.rowconfigure(1, weight=1)
         self.__submit_delete_window.rowconfigure(2, weight=1)
-        
+
         self.__submit_delete_label = Label(master= self.__submit_delete_window, text=f"To delete plate:{plate} press button", font = ('Helvetica', 14))
         self.__submit_delete_label.grid(row =0, column=0, sticky='nswe')
 
         self.__subimt_delete_btn = Button(master = self.__submit_delete_window, command=self.submit_delete_callback, text = "Commit Delete")
         self.__subimt_delete_btn.grid(row=1, column=0)
-        
+
         self.__cancel_delete = Button(master = self.__submit_delete_window, command=self.cancel_delete, text = "Cancel")
         self.__cancel_delete.grid(row=3, column=0)
 
@@ -540,7 +564,7 @@ class GUI_row():
     __label_plate   : Label
     __btn_media     : Button
     __btn_eject     : Button
-    __btn_messurement   : Button
+    __btn_measurement   : Button
     __DB            : DB
     cy              : CytomatPlus
     row_idx         : int
@@ -595,7 +619,7 @@ class GUI_row():
         
         self.__btn_media = Button(self.__root, text = text_left, bg = bg_left, command= cmd_left, state = state_left, font=('Helvetica', 14))
         self.__btn_eject = Button(self.__root, text = text_middle, bg = bg_middle, command = cmd_middle, state = state_middle, font=('Helvetica', 14))
-        self.__btn_messurement = Button(self.__root, text = text_right, bg = bg_right, command = cmd_right, state = state_right, font=('Helvetica', 14))
+        self.__btn_measurement = Button(self.__root, text = text_right, bg = bg_right, command = cmd_right, state = state_right, font=('Helvetica', 14))
 
         self.__label_slot =Label(self.__root, text=self.slot , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
         self.__label_role =Label(self.__root, text=self.role , relief='solid',  pady = 1, padx = 1, font=('Helvetica', 14))
@@ -615,7 +639,7 @@ class GUI_row():
         self.__label_plate.grid( column = 2, row = self.row_idx, sticky='nsew', pady = 1)
         self.__btn_media.grid(   column=  3, row = self.row_idx, sticky = 'nsew', ipadx = len('Mediachange'))
         self.__btn_eject.grid(   column=  4, row = self.row_idx, sticky = 'nsew', ipadx = len('Insert'))
-        self.__btn_messurement.grid(    column=  5, row = self.row_idx, sticky = 'nsew', ipadx = len('Test'))
+        self.__btn_measurement.grid(column=  5, row = self.row_idx, sticky ='nsew', ipadx = len('Test'))
 
     # The three bools in the hashmap stand for 1.: Transfer_station Occupied, 2.: Plate is assigned, 3.: the Slot is occupied 
     def command_map_(self)->dict:
@@ -661,14 +685,14 @@ class GUI_row():
             self.__label_plate.config(bg = 'grey')        
             self.__btn_media.config(state = DISABLED, bg = 'grey')
             self.__btn_eject.config(state = DISABLED, bg = 'grey')
-            self.__btn_messurement.config( state = DISABLED, bg = 'grey')
+            self.__btn_measurement.config(state = DISABLED, bg ='grey')
         else:
             self.__label_slot.config(bg = 'white')      
             self.__label_role.config(bg = 'white')        
             self.__label_plate.config(bg = 'white')        
             self.__btn_media.config(state = NORMAL)
             self.__btn_eject.config(state = NORMAL)
-            self.__btn_messurement.config( state = NORMAL)
+            self.__btn_measurement.config(state = NORMAL)
         self.__root.update()
 
     def busy_row(self, lock: bool):

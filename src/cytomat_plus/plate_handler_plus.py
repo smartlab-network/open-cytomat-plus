@@ -1,7 +1,6 @@
 import subprocess
-import sys
 import time
-import os
+from typing import  Callable
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus
 from cytomat.serial_port import SerialPort
@@ -14,10 +13,10 @@ class PlateHandlerPlus(PlateHandler):
         self.parameters = Parameters()
         self.parameters.load()
         super().__init__(serial_port)
-        self.lid_holder_slot = self.parameters.lid_holder_slot
-        self.pipet_station_slot = self.parameters.pipet_station_slot
-        self.max_steps_shovel = self.parameters.max_steps_shovel
-        self.measurement_slot = self.parameters.measurement_slot
+        self.lid_holder_slot     = self.parameters.lid_holder_slot
+        self.pipet_station_slot  = self.parameters.pipet_station_slot
+        self.max_steps_shovel    = self.parameters.max_steps_shovel
+        self.measurement_slot    = self.parameters.measurement_slot
               
     def move_x_to_slot(self, slot: int) -> OverviewStatus:
         """time
@@ -30,35 +29,47 @@ class PlateHandlerPlus(PlateHandler):
         """
         return self._PlateHandler__serial_port.issue_action_command(f"ll:xp {slot:03}")
     
-    def leave_lid_at_holder(self) -> list[OverviewStatus]:
+    def leave_lid_at_holder(self) -> list[Callable[[], OverviewStatus]]:
+        if self.parameters.lid_holder_slot is None:
+            print("Lid holder not initialized, missing arg type int at the initialisation of Object type CytomatPlus")
+            return
+
+        command_list: list[Callable[[], OverviewStatus]]
+        command_list = [
+            lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
+            lambda: self.move_x_to_slot(self.lid_holder_slot),
+            lambda: self.run_height_in_absolute_mm(26),
+            lambda: self.extend_shovel(),
+            lambda: self.run_height_in_absolute_mm(14),
+            lambda: self.retract_shovel()]
+        return command_list
+
+    def get_lid_from_holder(self)-> list[Callable[[], OverviewStatus]]:
         if self.parameters.lid_holder_slot != None:
-            command_list: list[OverviewStatus]
-            command_list = [
-                lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
-                lambda: self.move_x_to_slot(self.lid_holder_slot),
-                lambda: self.move_handler_above_slot_height(self.lid_holder_slot),
-                lambda: self.extend_shovel(),
-                lambda: self.run_height_in_relative_mm(-15),
-                lambda: time.sleep(2),
-                lambda: self.retract_shovel(),
-                lambda: self.reset_handler_position()]
-            return command_list
-        else:
-            return print("Cup holder not initialized, missing arg type int at the initialisation of Object type CytomatPlus") 
-    
-    def get_lid_from_holder(self)-> list[OverviewStatus]:
-        if self.parameters.lid_holder_slot != None:
-            command_list: list[OverviewStatus]
+            command_list: list[Callable[[], OverviewStatus]]
             command_list = [
                 lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
                 lambda: self.move_x_to_slot(self.lid_holder_slot),
                 lambda: self.move_handler_below_slot_height(self.lid_holder_slot),
                 lambda: self.extend_shovel(),
-                lambda: self.run_height_in_relative_mm(15),
-                lambda: time.sleep(2),
+                lambda: self.run_height_in_absolute_mm(22),
+                lambda: self.run_x_axis_in_absolute_mm(-1),
+                lambda: self.run_x_axis_in_absolute_mm(1),
+                lambda: self.run_shovel_in_relative_mm(-1),
+                lambda: self.run_shovel_in_relative_mm(1),
+                lambda: self.run_height_in_absolute_mm(23),
+                lambda: self.run_x_axis_in_absolute_mm(-1),
+                lambda: self.run_x_axis_in_absolute_mm(1),
+                lambda: self.run_shovel_in_relative_mm(-1),
+                lambda: self.run_shovel_in_relative_mm(1),
+                lambda: self.run_height_in_absolute_mm(24),
+                lambda: self.run_x_axis_in_absolute_mm(-1),
+                lambda: self.run_x_axis_in_absolute_mm(1),
+                lambda: self.run_shovel_in_relative_mm(-1),
+                lambda: self.run_shovel_in_relative_mm(1),
+                lambda: self.run_height_in_absolute_mm(24),
                 lambda: self.retract_shovel(),
                 lambda: self.reset_handler_position()]
-
             return command_list
 
     def move_below_slot(self, slot: int)->list[OverviewStatus]:
@@ -112,8 +123,8 @@ class PlateHandlerPlus(PlateHandler):
         command_list = [
             lambda: self.move_plate_from_handler_to_slot(slot)]
 
-    def get_plate_do_measurement_bring_back_plate(self, plate: str, slot_a: int) -> list[OverviewStatus]:
-        command_list :list[OverviewStatus]
+    def get_plate_do_measurement_bring_back_plate(self, plate: str, slot_a: int) -> list[Callable[[], OverviewStatus]]:
+        command_list: list[Callable[[], OverviewStatus]]
         command_list = [
             lambda: self.move_plate_from_slot_to_handler(slot_a),
             lambda: self.move_plate_from_handler_to_slot(self.measurement_slot),
