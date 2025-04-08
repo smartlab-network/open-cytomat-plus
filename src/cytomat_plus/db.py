@@ -1,56 +1,87 @@
 import sqlite3
 from sqlite3 import IntegrityError
+from .scripts.setup_cytomat_plus import get_db_path
+from pathlib import Path
 
 class DB():
     def __init__(self):
-        self.conn = sqlite3.connect('C:\ProgramData\Cytomat\slots.db', timeout=10)
+        db_path: Path = get_db_path()
+
+        self.conn = sqlite3.connect(db_path, timeout=10)
         self.conn.execute('PRAGMA journal_mode=WAL')
         self.data_db = self.get_SlotNumber_data()
     """
     getter 
     """
-    def get_column_names(self):
+    def get_column_names(self)-> list[str]:
         column_names = ['SlotNumber', 'Role', 'AssignedPlatePlateId']
         return column_names
 
-    def get_SlotNumber_data(self)-> list[list]:
+    def get_SlotNumber_data(self)-> list[tuple]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots ORDER BY SlotNumber ASC')
         data = cursor.fetchall()
         cursor.close()
         return data
         
-    def get_slots(self):
+    def get_slots(self)-> list[int]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber FROM slots ORDER BY SlotNumber ASC')
         data = [row[0] for row in cursor.fetchall()]
         cursor.close()
         return data
 
-    def get_usable_rows(self, role: int = 0):
+    def get_usable_rows(self, role: int = 0)-> list[tuple]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots WHERE role = ? AND AssignedPlatePlateId IS NOT NULL ORDER BY SlotNumber ASC', (role, ))
         data = cursor.fetchall()
         cursor.close()
         return data
         
-    def get_roled_slots(self):
+    def get_roled_slots(self)-> list[int]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber FROM slots WHERE NOT role = 0 ORDER BY SlotNumber ASC')
         data = [row[0] for row in cursor.fetchall()]
         cursor.close()
         return data
     
-    def get_unroled_slots(self):
+    def get_unroled_slots(self)-> list[int]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber FROM slots WHERE role = 0 ORDER BY SlotNumber ASC')
         data = [row[0] for row in cursor.fetchall()]
         cursor.close()
         return data
+    
+    #return dict in form of: tuple(bottom, upper): list
+    def get_consecutive_slots(self)-> dict[list]:
+        used_slots = self.get_unroled_slots()
+        consecutive_dict = {}
+
+        if not used_slots:
+            return consecutive_dict
+        
+        bottom = used_slots[0]
+        upper = used_slots[0]
+        consecutive_slots_list = [bottom]
+
+        for slot_idx in range (1, len(used_slots)):
+            slot = used_slots[slot_idx]
+            if upper + 1 == slot:
+                upper = slot
+                consecutive_slots_list.append(upper)
+            else:
+                consecutive_dict[(bottom, upper)] = consecutive_slots_list
+                bottom = slot
+                upper = slot
+                consecutive_slots_list = [bottom]
+
+        consecutive_dict[(bottom, upper)] = consecutive_slots_list
+        return consecutive_dict
+
     """
     gets all rows, depending on role and converts the list of tupels into a list of dictionarys and returns it
     """
-    def get_rows_role_dict(self, role: int = 0):
+    def get_rows_role_dict(self, role: int = 0)-> list[dict]:
         cursor = self.conn.cursor()
         cursor.execute('SELECT SlotNumber, Role, AssignedPlatePlateId, Occupied FROM slots WHERE Role = ? ORDER BY SlotNumber ASC', (role, ))
         data_tupels = cursor.fetchall()
