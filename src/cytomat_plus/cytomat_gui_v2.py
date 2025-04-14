@@ -41,7 +41,7 @@ class GUI:
         self.after_id_2 = None
         self.check_if_transfer_occupied()
 
-        self.__list_of_row_objects: list = []
+        self.__list_of_row_objects: Optional[list[GUI_row]] = None
         self.__header_1: Optional[Label] = None
         self.__header_2: Optional[Label] = None
         self.__header_3: Optional[Label] = None
@@ -82,6 +82,14 @@ class GUI:
         self.interrupt_state = None
         self.__display_interrupt_action:Optional[Toplevel] = None
         self.__display_action_label: Optional[Label] = None
+        self.__header_run: Optional[Label] = None
+        self.__run_all_btn: Optional[Button] = None
+        self.__run_specific_btn: Optional[Button] = None
+        self.__choose_specific_window: Optional[Toplevel] = None
+        self.__specific_plates_dict: Optional[dict[int, GUI_row]] = {}
+        self.__multiple_media_change_btn: Optional[Button] = None
+        self.__multiple_eject_btn: Optional[Button] = None
+        self.__multiple_measurement_btn: Optional[Button] = None
 
     def get_root(self):
         return self.__root
@@ -109,6 +117,7 @@ class GUI:
         self.create_headers()
         self.create_setting_button()
         self.create_row_objects()
+        self.create_row_run_all()
 
     #every row in th gui consists of an object of the gui_row class
     def create_row_objects(self) -> None:
@@ -117,7 +126,7 @@ class GUI:
         Creates one row of type gui_row for each row in db_data and adds row object to list
         """
         for row_idx, data_dict in enumerate(self.__db_data):
-            row = GUI_row(row_idx+1, root=self.__root, gui = self, db = self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker, data = data_dict)
+            row = GUI_row(row_idx+2, root=self.__root, gui = self, db = self.__DB, cytomat=self.__cytomat, transfer_oc=self.checker, data = data_dict)
             self.__list_of_row_objects.append(row)
 
     def update_overview(self) -> None:
@@ -138,8 +147,9 @@ class GUI:
         self.__root.columnconfigure(4, weight=1)
         self.__root.columnconfigure(5, weight=1)
 
-        for i in range(1, len(self.__db_data) + 1):
+        for i in range(1, len(self.__db_data) + 2):
             self.__root.rowconfigure(i, weight = 1)
+
 
     def create_headers(self) -> None:
         """
@@ -167,6 +177,142 @@ class GUI:
 
     def setting_button_callback(self):
         self.__manager_settings.display_window()
+
+    def create_row_run_all(self)->None:
+        """
+        creates a row to control commands of all plates at once
+
+        """
+        self.__row_one_frame = Frame(self.__root)
+        self.__row_one_frame.grid(row = 1, column=0, columnspan=3, sticky='nsew')
+
+        self.__row_one_frame.columnconfigure(0, weight=1)
+        self.__row_one_frame.columnconfigure(1, weight=2)
+        self.__row_one_frame.columnconfigure(2, weight=2)
+        self.__row_one_frame.rowconfigure(0, weight=1)
+
+        self.__header_run = Label(self.__row_one_frame, text='Run:', bg= 'lightgray', relief='solid', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
+        self.__header_run.grid(row = 0, column = 0, sticky = 'nsew', columnspan= 1, ipadx= len('run'))
+
+        self.__run_all_btn = Button(self.__row_one_frame, text = 'All', command=self.run_all_btn_callback, bg= 'yellow', relief='raised', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
+        self.__run_all_btn.grid(row = 0, column = 1, sticky = 'nsew', columnspan= 1, ipadx= len('all'))
+
+        self.__run_specific_btn = Button(self.__row_one_frame, text='Specific', command= self.run_specific_btn_callback,  bg = 'green',  relief='raised', borderwidth= 2, pady = 5 , font=('Helvetica', 16))
+        self.__run_specific_btn.grid(row = 0, column = 2, sticky = 'nsew', columnspan= 1)
+
+        self.__multiple_media_change_btn = Button(self.__root, text ='Media-change', command=self.multiple_media_change_callback, relief='raised', font=('Helvetica', 16))
+        self.__multiple_media_change_btn.grid(row = 1, column = 3, sticky ='nsew', columnspan= 1)
+
+        self.__multiple_eject_btn = Button(self.__root, text = 'Eject', command = self.multiple_eject_callback, relief='raised', font=('Helvetica', 16))
+        self.__multiple_eject_btn.grid(row = 1, column = 4, sticky = 'nsew', columnspan= 1)
+
+        self.__multiple_measurement_btn = Button(self.__root, text = 'Measurement', command=self.multiple_measurement_callback, relief='raised', font=('Helvetica', 16))
+        self.__multiple_measurement_btn.grid(row = 1, column = 5, sticky = 'nsew', columnspan= 1)
+
+    def run_all_btn_callback(self)->None:
+        self.__run_all_btn.config(bg="green")
+        self.__run_specific_btn.config(bg="yellow")
+
+        self.__specific_plates_dict = self.get_assigned_plate_row_objects()
+
+    def run_specific_btn_callback(self)->None:
+        self.create_choose_specific_window()
+
+        self.__run_all_btn.config(bg="yellow")
+        self.__run_specific_btn.config(bg="green")
+
+    def create_choose_specific_window(self)->None:
+        """
+        creates a window of 5 x n Buttons which represent all usable slots. It allows to mark all slots separately to use at once
+        """
+        self.__choose_specific_window = Toplevel(self.__root)
+        self.__choose_specific_window.title("Choose Plates")
+        self.__choose_specific_window.geometry('400x400')
+
+        assigned_plate_row_objects_list: list[GUI_row] = self.get_assigned_plate_row_objects()
+
+        for idx, row in enumerate(assigned_plate_row_objects_list):
+            column = idx// 5
+            row_idx = idx % 5
+            if row.slot in self.__specific_plates_dict.keys():
+                toggle_state = BooleanVar(value = True)
+                bg = 'green'
+            else:
+                toggle_state = BooleanVar(value = False)
+                bg = 'red'
+            square_button = Button(self.__choose_specific_window, text= row.slot, bg = bg)
+            square_button.config(command=lambda b = square_button, toggle = toggle_state, row_obj = row: self.square_button_callback(b, toggle, row_obj))
+
+            square_button.grid(row = row_idx, column = column, sticky='nsew')
+        for i in range(len(self.__list_of_row_objects)//5 +1):
+            self.__choose_specific_window.columnconfigure(i, weight = 1)
+
+        self.__choose_specific_window.rowconfigure(0, weight = 1)
+        self.__choose_specific_window.rowconfigure(1, weight=1)
+        self.__choose_specific_window.rowconfigure(2, weight=1)
+        self.__choose_specific_window.rowconfigure(3, weight=1)
+        self.__choose_specific_window.rowconfigure(4, weight=1)
+
+    def get_assigned_plate_row_objects(self)->list:
+        """
+        returns a list of all row objects which have assigned plates
+        """
+        assigned_plate_row_objects_list = []
+        for row in self.__list_of_row_objects:
+            if row.plate:
+                assigned_plate_row_objects_list.append(row)
+        return assigned_plate_row_objects_list
+
+    def square_button_callback(self, btn: Button, tog: BooleanVar, row_obj)->None:
+        """
+        updates the self.__choose_specific_window widget, and self.__specific_slots_list which is used to run multiple plate commands at 'once'
+        Parameters
+        ----------
+        btn : Button
+            object of caller Button, used to update the button color
+        tog: BooleanVar
+            toggle value: should the slot be used?
+        row_obj: GUI_row
+            row obj used to update self.__specific_slots_list
+        """
+        current = tog.get()
+        tog.set(not current)
+
+        if tog.get():
+            btn.config(bg="green")
+            self.__specific_plates_dict[row_obj.slot] = row_obj
+        else:
+            btn.config(bg='red')
+            del self.__specific_plates_dict[row_obj.slot]
+
+    def multiple_media_change_callback(self):
+        for key_row in self.__specific_plates_dict.keys():
+            self.__specific_plates_dict[key_row].callback_mediachange()
+
+    def multiple_measurement_callback(self):
+        for key_row in self.__specific_plates_dict.keys():
+            self.__specific_plates_dict[key_row].callback_measurement()
+
+    def multiple_eject_callback(self)->None:
+        """
+        loops through all row obj in self.__specific_plates_dict and ejects the associated plate. If the Plate has not been
+        lifted from the transfer station 10 sec. after it has been ejected it gets inserted again.
+
+        """
+        for key_row in self.__specific_plates_dict.keys():
+
+            self.__specific_plates_dict[key_row].callback_eject()
+            time_start = time.time()
+            max_time = 10
+            bool_insert = True
+            while time.time() - time_start < max_time:
+                if self.get_cytomat_status().transfer_station_occupied:
+                    time.sleep(0.5)
+                else:
+                    bool_insert = False
+                    break
+            if bool_insert:
+                self.__specific_plates_dict[key_row].callback_insert()
 
     """
     """
@@ -646,18 +792,20 @@ class GUI:
         self.__submit_delete_window.overrideredirect(True)
 
         self.__submit_delete_window.columnconfigure(0, weight=1)
+        self.__submit_delete_window.columnconfigure(1, weight=1)
+        self.__submit_delete_window.columnconfigure(2, weight=1)
         self.__submit_delete_window.rowconfigure(0, weight=1)
         self.__submit_delete_window.rowconfigure(1, weight=1)
         self.__submit_delete_window.rowconfigure(2, weight=1)
 
-        self.__submit_delete_label = Label(master= self.__submit_delete_window, text=f"To delete plate:{plate} press button", font = ('Helvetica', 14))
-        self.__submit_delete_label.grid(row =0, column=0, sticky='nswe')
+        self.__submit_delete_label = Label(master= self.__submit_delete_window, relief = 'solid', text = f"To delete plate: {plate} press button", font = ('Helvetica', 14), bg = 'lightgrey')
+        self.__submit_delete_label.grid(row =0, column=0, sticky='nsew', columnspan=3)
 
-        self.__submit_delete_btn = Button(master = self.__submit_delete_window, command=self.submit_delete_callback, text ="Commit Delete")
-        self.__submit_delete_btn.grid(row=1, column=0)
+        self.__submit_delete_btn = Button(master = self.__submit_delete_window, command=self.submit_delete_callback, text ="Commit Delete", bg = 'red', font = ('Helvetica', 14))
+        self.__submit_delete_btn.grid(row=1, column=1, sticky='nsew')
 
-        self.__cancel_delete = Button(master = self.__submit_delete_window, command=self.cancel_delete, text = "Cancel")
-        self.__cancel_delete.grid(row=3, column=0)
+        self.__cancel_delete = Button(master = self.__submit_delete_window, command=self.cancel_delete, text = "Cancel", font = ('Helvetica', 14))
+        self.__cancel_delete.grid(row=2, column=1, sticky='nsew')
 
     def submit_delete_callback(self):
         self.submit_delete = True
@@ -667,6 +815,7 @@ class GUI:
     def cancel_delete(self):
         self.submit_delete = False
         self.submit_delete_wait.set(1)
+        self.__submit_delete_window.destroy()
 
 class GUI_row:
     __label_slot    : Label
