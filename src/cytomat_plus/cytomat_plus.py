@@ -22,25 +22,29 @@ class CytomatPlus(Cytomat):
         status = self.overview_status
         max_time = timeout
         start_time = time.time()
-        while status.command_executed_device_busy:
+        while status.command_in_process:
             if (time.time()-start_time) >= max_time:
                 raise TimeoutError(f"Device still busy after {max_time} seconds")
             time.sleep(poll_intervall)
             status = self.overview_status
+
+        duration = time.time()-start_time
+        print(f"was busy for {duration} seconds")
 
     def execute(self, command_list: list[Callable[[], PlateShuttleSystemStatus]], timeout: float = 30, poll_interval: float = 0.5) -> None :
         if not isinstance(command_list, list):
             command_list = [command_list]
 
         for command in command_list:
+            time.sleep(0.2)
             self.wait_until_not_busy(timeout, poll_interval)
             try:
                 print("start command")
-                command()
+                response = command()
                 self.wait_until_not_busy(timeout = timeout, poll_intervall = poll_interval)
                 print("end command")
             except Exception as e:
-                self.plate_handler.initialize()
+                #self.plate_handler.initialize()
                 raise e
 
     def read_barcode(self):
