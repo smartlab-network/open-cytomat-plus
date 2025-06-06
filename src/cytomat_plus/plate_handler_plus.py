@@ -47,8 +47,10 @@ class PlateHandlerPlus(PlateHandler):
             lambda: self.rotate_handler_to_slot(self.lid_holder_slot),
             lambda: self.move_x_to_slot(self.lid_holder_slot),
             lambda: self.run_height_in_absolute_mm(26),
+            lambda: time.sleep(0.2),
             lambda: self.extend_shovel(),
             lambda: self.run_height_in_absolute_mm(14),
+            lambda: time.sleep(0.2),
             lambda: self.retract_shovel(),
             lambda: self.reset_handler_position()]
         return command_list
@@ -175,3 +177,77 @@ class PlateHandlerPlus(PlateHandler):
 
     def inverted_move_plate_from_slot_to_transfer_station_v2(self, slot):
         pass
+
+    def do_one_uml(self)->list[Callable[[], PlateShuttleSystemStatus]]:
+        command_list = [
+        lambda: self.run_shovel_in_relative_mm(-18),
+        lambda: self.run_height_in_relative_mm(8),
+        lambda: time.sleep(0.2),
+        lambda: self.run_height_in_absolute_mm(0),
+        lambda: time.sleep(0.2)]
+
+        return command_list
+
+    #start position is at the bottom right corner(door view)
+    def get_in_mediachange_position(self)->list[Callable[[], PlateShuttleSystemStatus]]:
+        command_list = [
+            lambda: self.run_height_in_absolute_mm(0),
+            lambda: time.sleep(0.5),
+            lambda: self.rotate_handler_to_slot(self.pipet_station_slot),
+            lambda: self.run_x_axis_in_absolute_mm(95.5),
+            lambda: time.sleep(5),
+            lambda: self.extend_shovel(),
+            lambda: self.run_shovel_in_relative_mm(-1),
+            lambda: time.sleep(0.2)]
+
+        return command_list
+
+    def switch_uml_row(self)->list[Callable[[], PlateShuttleSystemStatus]]:
+        command_list = [
+            lambda: self.run_x_axis_in_relative_mm(-9),
+            lambda: time.sleep(0.2),
+            lambda: self.extend_shovel(),
+            lambda: self.run_shovel_in_relative_mm(-1)]
+
+        return command_list
+
+    def mediachange_test(self)->list[Callable[[], PlateShuttleSystemStatus]]:
+        #possition plate below pipet station, first row, leftest uml direktly under needle
+        get_in_start_position = [
+            lambda: self.run_height_in_absolute_mm(0),
+            lambda: time.sleep(0.5),
+            lambda: self.rotate_handler_to_slot(self.pipet_station_slot),
+            lambda: self.run_x_axis_in_absolute_mm(95.5),
+            lambda: time.sleep(5),
+            lambda: self.extend_shovel(),
+            lambda: self.run_shovel_in_relative_mm(-1),
+            lambda: time.sleep(0.2)
+        ]
+
+        do_one_uml = [
+            lambda: self.run_shovel_in_relative_mm(-18),
+            lambda: self.run_height_in_relative_mm(8),
+            lambda: time.sleep(0.2),
+            lambda: self.run_height_in_absolute_mm(0),
+            lambda: time.sleep(0.2)
+        ]
+
+        do_one_row = []
+        for i in range(6):
+            do_one_row = do_one_row + do_one_uml
+
+        switch_row = [
+            lambda: self.run_x_axis_in_relative_mm(-9),
+            lambda: time.sleep(0.2),
+            lambda: self.extend_shovel(),
+            lambda: self.run_shovel_in_relative_mm(-2)
+
+        ]
+        homing = [lambda: self.retract_shovel()]
+        do_all_uml = []
+        for i in range(7):
+            do_all_uml += do_one_row + switch_row
+        do_all_uml += do_one_row
+
+        command_list = get_in_start_position + do_all_uml + homing + self.get_lid_from_holder()
+        return command_list

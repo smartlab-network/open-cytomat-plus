@@ -3,6 +3,7 @@ from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from .plate_handler_plus import PlateHandlerPlus
 from .db import DB
 from typing import Union, Callable
+from pd_stepper.pd_stepper import PDStepper
 #from ws_barcode_scanner import BarcodeScanner
 import time
 
@@ -14,6 +15,9 @@ class CytomatPlus(Cytomat):
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
+        self.pd_stepper = PDStepper("COM7")#dummy
+        self.pump = self.pd_stepper.controller
+
         self.db = DB()
         print("cytomat")
         #self.scanner = BarcodeScanner("COM3")
@@ -52,3 +56,6 @@ class CytomatPlus(Cytomat):
 
     def get_status(self)->OverviewStatus:
         return self.overview_status
+
+    def mediachange_from_slot_for_row(self, slot: int, rows: list[int]):
+        self.pump.set_target_position(4000)
