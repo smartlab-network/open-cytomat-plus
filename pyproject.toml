@@ -1,8 +1,8 @@
 [tool.poetry]
 name = "open-cytomat-plus"
-version = "0.0.5"
-description = ""
-authors = ["Thiago Meyer <tiagmey@gmail.com>"]
+version = "0.0.7"
+description = "A Demo for a open-cytomat extension with a gui interface and Databse Connetion"
+authors = ["Thiago Meyes <tiagmey@gmail.com>"]
 readme = "README.md"
 packages = [{include = "cytomat_plus", from = "src"}]
 include = []
@@ -10,6 +10,7 @@ include = []
 [tool.poetry.dependencies]
 python = "^3.10"
 pyserial = "^3.5"
+open-cytomat = "^0.1.3"
 
 [tool.poetry.group.dev.dependencies]
 mypy = "^1.4.1"
