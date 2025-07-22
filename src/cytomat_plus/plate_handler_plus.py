@@ -5,7 +5,7 @@ from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from cytomat.serial_port import SerialPort
 from cytomat.parameters import Parameters
-from cytomat.convert_steps import ConvertSteps as CS
+from .convert_steps import ConvertSteps
 
 class PlateHandlerPlus(PlateHandler):
 
@@ -17,6 +17,9 @@ class PlateHandlerPlus(PlateHandler):
         self.pipet_station_slot  = self.parameters.pipet_station_slot
         self.max_steps_shovel    = self.parameters.max_steps_shovel
         self.measurement_slot    = self.parameters.measurement_slot
+
+        self.convert_steps = ConvertSteps()
+
               
     def move_x_to_slot(self, slot: int) -> PlateShuttleSystemStatus:
         """time
@@ -28,6 +31,119 @@ class PlateHandlerPlus(PlateHandler):
             The target slot
         """
         return self._PlateHandler__serial_port.issue_action_command(f"ll:xp {slot:03}")
+
+    def warning_msg(self):
+        print(
+            """
+    WARNING!!! This command does not check if the handler is in a safe position.
+    This can cause crashes. Make sure it is safe to run."""
+        )
+        inp = input(
+            """
+            To deactivate this warning message and execute the command: press Y
+            To just execute the command: press N
+            To exit the script: press E"""
+        )
+
+        match inp.upper():
+            case "Y":
+                self.warning = False
+            case "N":
+                self.warning = True
+            case "E":
+                exit()
+            case _:
+                self.warning_msg()
+
+    from typing import Callable
+
+    def run_shovel_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run the shovel to an absolute mm position."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_shovel(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:sa {steps:05}")]
+
+    def run_shovel_in_relative_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run the shovel relatively in mm."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_shovel(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:sr {steps:05}")]
+
+    def run_turn_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run turn to an absolute position in mm (interpreted as degrees)."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.deg_to_steps_turn(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:da {steps:05}")]
+
+    def run_turn_in_relative_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run turn relatively in mm (interpreted as degrees)."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.deg_to_steps_turn(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:dr {steps:05}")]
+
+    def run_height_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run height to an absolute mm position."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_h(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:ha {steps:05}")]
+
+    def run_height_in_relative_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run height relatively in mm."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_h(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:hr {steps:05}")]
+
+    def run_turntable_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run turntable to an absolute mm position (interpreted as degrees)."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.deg_to_steps_turn(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:ka {steps:05}")]
+
+    def run_turntable_in_relative_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run turntable relatively in mm (interpreted as degrees)."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.deg_to_steps_turn(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:kr {steps:05}")]
+
+    def run_x_axis_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run x-axis to an absolute mm position."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_x(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:xa {steps:05}")]
+
+    def run_x_axis_in_relative_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run x-axis relatively in mm."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_x(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:xr {steps:05}")]
+
+    def run_transfer_station_in_absolute_mm(self, mm: float) -> list[Callable[[], PlateShuttleSystemStatus]] | None:
+        """Run transfer station to an absolute mm position (interpreted as x-axis movement)."""
+        if self.warning:
+            self.warning_msg()
+            return None
+        steps = self.convert_steps.mm_to_steps_x(mm)
+        return [lambda: self.__serial_port.issue_action_command(f"sb:ta {steps:05}")]
     
     def leave_lid_at_holder(self) -> list[Callable[[], PlateShuttleSystemStatus]]| None:
         """
@@ -126,7 +242,7 @@ class PlateHandlerPlus(PlateHandler):
         return command_list
 
 
-    #TODO finisch this func
+    #TODO finish this func
     def inverted_do_mediachange_from_slot(self, slot: int)->list[Callable[[], PlateShuttleSystemStatus]]:
         command_list = [
             lambda: self.move_plate_from_handler_to_slot(slot)]
