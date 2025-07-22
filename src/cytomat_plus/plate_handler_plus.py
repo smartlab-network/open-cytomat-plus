@@ -4,8 +4,8 @@ from typing import  Callable
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from cytomat.serial_port import SerialPort
-from cytomat.parameters import Parameters
-from cytomat.convert_steps import ConvertSteps as CS
+from .parameters import Parameters
+from .convert_steps import ConvertSteps as convert_steps
 
 class PlateHandlerPlus(PlateHandler):
 
@@ -17,17 +17,7 @@ class PlateHandlerPlus(PlateHandler):
         self.pipet_station_slot  = self.parameters.pipet_station_slot
         self.max_steps_shovel    = self.parameters.max_steps_shovel
         self.measurement_slot    = self.parameters.measurement_slot
-              
-    def move_x_to_slot(self, slot: int) -> PlateShuttleSystemStatus:
-        """time
-        Move along to the given slot (only moves along the x axis)
 
-        Parameters
-        ----------
-        slot
-            The target slot
-        """
-        return self._PlateHandler__serial_port.issue_action_command(f"ll:xp {slot:03}")
     
     def leave_lid_at_holder(self) -> list[Callable[[], PlateShuttleSystemStatus]]| None:
         """

@@ -15,7 +15,7 @@ class CytomatPlus(Cytomat):
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
-        self.pd_stepper = PDStepper("COM7")#dummy
+        self.pd_stepper = PDStepper("COM12")
         self.pump = self.pd_stepper.controller
 
         self.db = DB()
