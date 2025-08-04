@@ -4,19 +4,25 @@ from typing import  Callable
 from cytomat.plate_handler import PlateHandler
 from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from cytomat.serial_port import SerialPort
-from cytomat.parameters import Parameters
+from .parameters import Parameters
 from .convert_steps import ConvertSteps
 
 class PlateHandlerPlus(PlateHandler):
 
     def __init__(self, serial_port: SerialPort) -> None:
-        self.parameters = Parameters()
-        self.parameters.load()
         super().__init__(serial_port)
-        self.lid_holder_slot     = self.parameters.lid_holder_slot
-        self.pipet_station_slot  = self.parameters.pipet_station_slot
-        self.max_steps_shovel    = self.parameters.max_steps_shovel
-        self.measurement_slot    = self.parameters.measurement_slot
+
+        try:
+            self.parameters = Parameters()
+            self.lid_holder_slot     = self.parameters.lid_holder_slot
+            self.pipet_station_slot  = self.parameters.pipet_station_slot
+            self.max_steps_shovel    = self.parameters.max_steps_shovel
+            self.measurement_slot    = self.parameters.measurement_slot
+
+            self.is_param_load = True
+
+        except Exception:
+            self.is_param_load = False
 
         self.convert_steps = ConvertSteps()
 

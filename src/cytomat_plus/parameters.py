@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from logging import log
-from cytomat.utils import lazy_load_config_file
+from .utils import lazy_load_config_file
 
 @dataclass
 class Parameters:

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from tkinter import *
 from tkinter.ttk import Progressbar
 from typing import  Optional
-from cytomat.parameters import Parameters
+from .parameters import Parameters
 from cytomat.status import OverviewStatus
 from .manager_settings import ManagerSettings
 from .db import DB
