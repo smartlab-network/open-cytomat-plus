@@ -11,6 +11,7 @@ class PlateHandlerPlus(PlateHandler):
 
     def __init__(self, serial_port: SerialPort) -> None:
         super().__init__(serial_port)
+        self.__serial_port = self._PlateHandler__serial_port
 
         try:
             self.parameters = Parameters()

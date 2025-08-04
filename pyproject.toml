@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "open-cytomat-plus"
-version = "0.0.93"
+version = "0.0.94"
 description = "A Demo for a open-cytomat extension with a gui interface and Databse Connetion"
 authors = ["Thiago Meyes <tiagmey@gmail.com>"]
 readme = "README.md"
