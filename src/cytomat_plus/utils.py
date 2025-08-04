@@ -1,6 +1,17 @@
 from .scripts.setup_cytomat_plus import get_config_dir
 import json
-from logging import log
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.FileHandler("cytomat.log"),
+        logging.StreamHandler()
+    ]
+)
+
+log = logging.getLogger(__name__)
 
 def lazy_load_config_file():
     try:

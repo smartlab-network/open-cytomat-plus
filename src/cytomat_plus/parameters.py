@@ -1,6 +1,18 @@
 from dataclasses import dataclass
-from logging import log
 from .utils import lazy_load_config_file
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.FileHandler("cytomat.log"),
+        logging.StreamHandler()
+    ]
+)
+
+log = logging.getLogger(__name__)
+
 
 @dataclass
 class Parameters:
@@ -21,4 +33,4 @@ class Parameters:
             measurement_slot = python_data["measurement_slot"]
 
     except Exception:
-        log(msg = "json file could not be read")
+        log.info(msg = "json file could not be read")
