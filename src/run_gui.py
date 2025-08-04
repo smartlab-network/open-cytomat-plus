@@ -11,3 +11,7 @@ def run_gui():
     root.mainloop()
 
     print("running")
+
+def main():
+    print("gui started")
+    run_gui()

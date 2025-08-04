@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "open-cytomat-plus"
-version = "0.0.91"
+version = "0.0.92"
 description = "A Demo for a open-cytomat extension with a gui interface and Databse Connetion"
 authors = ["Thiago Meyes <tiagmey@gmail.com>"]
 readme = "README.md"
@@ -18,7 +18,8 @@ pytest = "^7.4.0"
 
 
 [tool.poetry.scripts]
-post_install = "cytomat_plus.scripts.setup_cytomat:post_install"
+post-install = "cytomat_plus.scripts.setup_cytomat:post_install"
+run-gui = "src.run_gui:main"
 
 [build-system]
 requires = ["poetry-core"]
