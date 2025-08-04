@@ -3,10 +3,9 @@ from cytomat.status import OverviewStatus, PlateShuttleSystemStatus
 from .plate_handler_plus import PlateHandlerPlus
 from .db import DB
 from typing import Union, Callable
-from pd_stepper.pd_stepper import PDStepper
+from .logger import log
 #from ws_barcode_scanner import BarcodeScanner
 import time
-
 
 #current firmware settings: left stack 1-21, right stack 22-42
 class CytomatPlus(Cytomat):
@@ -15,11 +14,9 @@ class CytomatPlus(Cytomat):
     def __init__(self, serial_port: str):
         super().__init__(serial_port)
         self.plate_handler = PlateHandlerPlus(self._Cytomat__serial_port)
-        self.pd_stepper = PDStepper("COM12")
-        self.pump = self.pd_stepper.controller
 
         self.db = DB()
-        print("cytomat")
+        log.info(msg = "Cytomat Initialized")
         #self.scanner = BarcodeScanner("COM3")
 
     def wait_until_not_busy(self, timeout: float  = 30, poll_intervall: float = 0.05):
@@ -33,7 +30,7 @@ class CytomatPlus(Cytomat):
             status = self.overview_status
 
         duration = time.time()-start_time
-        print(f"was busy for {duration} seconds")
+        log.info(msg = f"cytomat was busy for: {duration}")
 
     def execute(self, command_list: list[Callable[[], PlateShuttleSystemStatus]], timeout: float = 30, poll_interval: float = 0.5) -> None :
         if not isinstance(command_list, list):
@@ -56,6 +53,3 @@ class CytomatPlus(Cytomat):
 
     def get_status(self)->OverviewStatus:
         return self.overview_status
-
-    def mediachange_from_slot_for_row(self, slot: int, rows: list[int]):
-        self.pump.set_target_position(4000)

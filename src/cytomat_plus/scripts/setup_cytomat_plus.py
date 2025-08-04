@@ -80,5 +80,6 @@ def setup_config_dir() -> None:
 def post_install():
     log.info("Running post-install setup...")
     setup_config_dir()
+
 if __name__ == '__main__':
     post_install()
