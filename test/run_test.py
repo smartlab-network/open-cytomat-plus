@@ -6,7 +6,7 @@ from cytomat_plus.cytomat_plus import CytomatPlus
 
 
 
-cy = CytomatPlus("COM17")
+cy = CytomatPlus("COM11")
 print(cy.overview_status.busy)
 #cy.plate_handler.initialize()
 
