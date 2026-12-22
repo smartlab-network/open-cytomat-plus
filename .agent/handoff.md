@@ -2,43 +2,41 @@
 
 ## One-paragraph context
 `open-cytomat-plus` drives a Cytomat 2 Lin plate hotel over a serial port
-(`<COM_PORT>`) and integrates an external FOC48 imager. This session added
-four standalone scripts under `test/` (untracked): `run_foc_from_transfer.py`
-(full transfer→camera→FOC48→storage flow), `auto_store.py` (watcher that
-stores plates arriving at the transfer station into the lowest DB-free storage
-slot, with `slots.db` as booking ledger), `stacker_view.py` (ASCII slot view)
-and `inventory.py` (physical inventory via the shovel sensor). The watcher was
-verified live (plates stored in slots 003/004/005 with DB bookings) and then
-stopped at the user's request. The COM port is currently locked by the system
-(FTDI handle not released after the force-kill).
+(`<COM_PORT>`) and integrates an external FOC48 imager. Earlier this session
+four scripts were added under `test/` (FOC48 flow, auto-store watcher with
+`slots.db` booking ledger, ASCII stacker view, physical inventory). The
+watcher was verified live (plates booked in slots 003/004/005) and stopped.
+The current work stream is the **SiLA 2 interface** in `sila2_server/`:
+complete feature definition `CytomatPlateHotel`, hardware adapter with serial
+lock + simulator, and 20 offline tests (all green). Generating the gRPC
+package is the next step and requires a working Python 3.10–3.13 venv — every
+existing venv on the machine is broken.
 
 ## Open files first
-1. `src/cytomat_plus/plate_handler_plus.py` — high-level moves + `run_foc`
-2. `src/cytomat_plus/db.py` — slot/plate ledger API used by the watcher
-3. `test/auto_store.py` — watcher (Link, Status, DB booking logic)
-4. `test/inventory.py` — physical occupancy check
-5. `src/cytomat_plus/cytomat_plus.py` — `execute()` semantics and the
-   `wait_until_not_busy` override worth knowing before changing flows
+1. `sila2_server/README.md` — status matrix, codegen workflow, error mapping
+2. `sila2_server/cytomat_sila/adapter.py` — operations + ledger booking
+3. `sila2_server/cytomat_sila/transport.py` — serial link + FakeTransport
+4. `sila2_server/feature_definitions/CytomatPlateHotel.sila.xml` — the FDL
+5. `test/auto_store.py` + `test/inventory.py` — hardware behaviours re-used
+6. `.agent/context/hardware-protocol.md` — bench-verified device quirks
 
 ## Next concrete steps (in order)
-1. **Free the COM port**: re-plug the USB serial adapter (or admin:
-   `pnputil /restart-device <instance-id>`). Confirm with a read-only
-   `Serial('<COM_PORT>')` open.
-2. **Determine real occupancy**: `python test/inventory.py --slots 2-11`.
-   It picks each plate and puts it back — expect no state change.
-   - Expected: `slot 002 occupied` (from the 18:27 booking), 003/004/005
-     occupied, 006-011 unoccupied.
-   - If slot 002 shows two stacked plates (pick works but the slot still
-     reports occupied afterwards is NOT detectable this way — check visually).
-3. **Reconcile the DB with reality**: `auto_store.py --reset-db` and
-   `--book <slot>` for every physically occupied slot (or leave the existing
-   bookings if inventory matches them).
-4. **Fix FOC48**: recreate the `.bat` wrapper or change `run_foc`
-   (`check=True`, list argv, `shell=False`). See decisions D6.
+1. **Generate the SiLA package** in a fresh venv:
+   `python -m venv .venv-sila && pip install "sila2[codegen]" pyserial typer pyyaml cerberus`
+   then `sila2-codegen new-package feature_definitions/CytomatPlateHotel.sila.xml -n cytomat_plate_hotel -o build`
+   and copy the impl template from `cytomat_sila/feature_implementations/`.
+2. **SQLite ledger**: implement the `Ledger` protocol over
+   `%ProgramData%\Cytomat\slots.db` (same schema as `cytomat_plus.db`) so
+   bookings survive restarts.
+3. **Free the COM port** if testing against hardware (re-plug FTDI adapter;
+   one process per port). Run `test/inventory.py --slots 2-11` first to learn
+   the physical state, then reconcile the DB (`--reset-db` / `--book`).
+4. **Fix FOC48** (`run_foc` silent failure) — see decisions D6.
 5. **Fix stale imports** (`cytomat.parameters`, `cytomat.convert_steps`,
-   `cytomat.scripts`) so the session scripts can drop their `sys.modules`
-   shims. See context/architecture.md §"Key diffs".
-6. Decide whether `.agent/` is tracked in Git (see README "Git tracking").
+   `cytomat.scripts`) so scripts can drop their `sys.modules` shims.
+6. Keep `.agent/` updated: it is tracked in Git (commit 20fcb8f) and contains
+   the repo landscape (GitHub smartlab-network/*, GitLab SiLA2/sila_base,
+   gitlab.com/opensourcelab).
 
 ## Reproduction / verification commands
 ```bat
@@ -46,6 +44,11 @@ stopped at the user's request. The COM port is currently locked by the system
 python -m py_compile src/cytomat_plus/*.py test/*.py
 python test/run_foc_from_transfer.py --dry-run --resume-from-handler
 python test/stacker_view.py
+
+:: SiLA 2 adapter (offline)
+cd sila2_server
+python run_tests.py                              :: 20 tests -> unit_out.txt, exit 0
+python dev_dryrun.py                             :: simulated store/inventory demo
 
 :: live (port free)
 python test/auto_store.py --once --no-store      :: print DB state, no moves

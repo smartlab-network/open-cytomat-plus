@@ -61,3 +61,31 @@
    returns rc=1, no exception, `run_foc` prints "done" (silent success).
 4. **DB path** is hardcoded in the library: `%ProgramData%\Cytomat\slots.db`
    (+ `config.json` with `<COM_PORT>`, slots, steps/mm).
+
+## SiLA 2 layer (`sila2_server/`, added 2026-12-22)
+- **Reference implementations (GitHub):** `smartlab-network/sila2-cytomat`
+  (SiLA server for the base driver; features/, generated package, `SilaServer`
+  subclass, typer main, TLS config) and `Tiagomey/sila2-cytomat-plus`
+  (feature XML + generated package for the plus driver). Schema source:
+  `gitlab.com/SiLA2/sila_base` (`FeatureDefinition.xsd`).
+- **Tooling:** `sila2` 0.12.2 + `sila2-codegen` CLI
+  (`new-package <fdl...> -n <name> [-o dir] …`, `add-features <files> -d <pkg>`).
+  Present only inside `sila2-cytomat/.venv`; **all project venvs are broken**
+  (pyvenv.cfg → missing Store Python), so generation must run in a fresh
+  Python 3.10–3.13 venv (`pip install "sila2[codegen]"`).
+- **Design:** three isolated layers —
+  1. `cytomat_sila/transport.py` — `SerialTransport` (pyserial, one RLock) and
+     `FakeTransport` (in-memory PSS model: status bits, busy ticks, rejection
+     before mutation, no slot-occupancy error - mirrors bench findings);
+  2. `cytomat_sila/adapter.py` — `CytomatDevice`: lifecycle (`ll:in`, `rs:be`),
+     moves (`mv:tw/ws/sw/ts/st`), book-before-move ledger store, pick-and-return
+     inventory using the shovel sensor, error translation table;
+  3. generated servicer (by `sila2-codegen`) + `feature_implementations` template.
+- **Feature:** `CytomatPlateHotel` — 9 commands (incl. observable `Inventory`
+  with `IntermediateResponse SlotProgress`), 9 properties (Status/Busy/
+  ErrorState/TransferStationOccupied/ShovelOccupied/Temperature(Setpoint)/
+  CO2/SlotOccupancy), 11 DefinedExecutionErrors. No sila2 import in the adapter
+  layer → tests run offline (20/20 green).
+- **OpenLab check:** the public GitLab group `opensourcelab`
+  (University Greifswald) holds only pythonLab-family projects — no Cytomat
+  driver to borrow from.

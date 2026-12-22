@@ -58,6 +58,25 @@ Two watcher/GUI processes cannot share the COM port ("Access is denied").
 Force-killing a holder can leave the FTDI adapter locked until re-plugged;
 the program should be stopped politely (Ctrl+C) whenever possible.
 
+## D9. SiLA 2: adapter-first, generator-based, no hand-written gRPC
+**Why:** the existing sila2 servers (`sila2-cytomat`, `sila2-cytomat-plus`)
+prove the `sila2-codegen` workflow; hand-writing protobuf/gRPC glue would
+diverge from it. The hardware adapter (`cytomat_sila`) deliberately imports
+**no** `sila2` modules so it is unit-testable offline with a simulated
+transport and reusable by future interfaces (REST, scripts).
+**Status:** feature FDL + adapter + 20 offline tests complete; the generated
+package is pending because every local venv is broken (no working sila2
+runtime). Generation command and wiring documented in `sila2_server/README.md`.
+**Trade-off:** the observable `Inventory` iterator can only be finalized after
+generation; the adapter exposes the progress callback it needs.
+
+## D10. Repository landscape checked before borrowing code
+GitHub: `smartlab-network/open-cytomat` (base), `smartlab-network/sila2-cytomat`,
+`Tiagomey/sila2-cytomat-plus` are the real references. GitLab
+`opensourcelab` (OpenLab, University Greifswald) was enumerated via its public
+API and contains only pythonLab-family projects - **no Cytomat driver**.
+Schema authority: `gitlab.com/SiLA2/sila_base`.
+
 ## Open questions
 1. What exactly happened physically at the aborted double-store (are two
    plates stacked in a slot)? → `test/inventory.py` answers it.
@@ -66,3 +85,6 @@ the program should be stopped politely (Ctrl+C) whenever possible.
 3. Root cause of `be FF`; does the PSS log it anywhere accessible?
 4. Best long-term replacement for the stale `cytomat.parameters` /
    `cytomat.scripts` imports (fix imports vs. re-add modules).
+5. SiLA 2: single feature vs. splitting measurement (FOC48) into its own
+   feature; SQLite ledger vs. in-memory; enable LockController/auth for
+   multi-client use?

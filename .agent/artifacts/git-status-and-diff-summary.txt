@@ -1,38 +1,36 @@
 git-status-and-diff-summary
-generated: 2026-12-22 (session snapshot)
+generated: 2026-12-22 (refresh: SiLA 2 session)
 repo: open-cytomat-plus
 
 == branch / head ==
-branch: main
-head:   c72a94b "PlateHandlerPlus fix change default port"
-recent: c768a42 Revert "cleaning up(not finished)"
+branch: main (in sync with origin/main at refresh start)
+head:   20fcb8f "Add slot automation scripts and .agent session context bundle"
+recent: c72a94b PlateHandlerPlus fix change default port
+        c768a42 Revert "cleaning up(not finished)"
         bac4513 Merge remote-tracking branch 'origin/main'
         036bbb2 cleaning up(not finished)
-        51c379c updated db and setup
 
 == working tree ==
 tracked-file diff (git diff --stat): EMPTY  (dirty_tracked_files = false)
 
-untracked entries (git status --short):
-  ?? .aidiff/               (local tool journal - do not commit)
-  ?? .idea/                 (IDE settings - do not commit)
-  ?? .venv/                 (broken local venv - do not commit)
-  ?? move.pid, move_err.txt, move_log.txt, move_slot2_to_transfer.py   (session leftovers)
-  ?? src/data/              (sample config data, from run_gui post_install?)
-  ?? src/local_test.py
-  ?? test/auto_store.err, test/auto_store.pid, test/auto_store.py
-  ?? test/foc_run.err, test/foc_run.pid
-  ?? test/inventory.py
-  ?? test/run_foc_from_transfer.py
-  ?? test/stacker_view.py
-  ?? test/test.py
+untracked entries before this commit:
+  ?? sila2_server/               NEW subproject (committed with this refresh)
+  ?? move_err.txt, move_log.txt  session leftovers  (ignored pattern candidate)
+  ?? move_slot2_to_transfer.py   one-off move script (deliberately not committed)
+  ?? src/local_test.py           contains a hardcoded COM port (not committed)
 
-new session scripts (untracked, reviewed):
-  test/auto_store.py             watcher: store transfer-station plates into lowest
-                                 DB-free slot 2-11; slots.db via cytomat_plus.db.DB
-  test/run_foc_from_transfer.py  transfer -> camera slot 001 -> FOC48 -> storage slot
-  test/stacker_view.py           ASCII stacker view (DB or live barcode probe)
-  test/inventory.py              physical inventory via shovel sensor + put-back
+already tracked from 20fcb8f:
+  .agent/ (bundle v1)  .gitignore  src/data/sample_config.json
+  test/auto_store.py   test/inventory.py  test/run_foc_from_transfer.py
+  test/stacker_view.py test/test.py
+
+new in this refresh (sila2_server/):
+  feature_definitions/CytomatPlateHotel.sila.xml   9 commands / 9 properties / 11 errors
+  cytomat_sila/{transport,adapter,errors,config}.py  serial RLock + FakeTransport,
+                                                     ledger-booking store, inventory
+  cytomat_sila/feature_implementations/*_template.py servicer template (needs codegen)
+  tests/{test_transport,test_adapter}.py           20 offline unittest tests
+  run_tests.py / dev_dryrun.py / config.example.yaml / pyproject.toml / README.md
 
 == upstream relation ==
 open-cytomat (sibling repo, not a git fork):

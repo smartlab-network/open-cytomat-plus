@@ -1,13 +1,43 @@
 {
-  "schema_version": 1,
-  "generated_at": "2026-12-22T15:45:00+01:00",
+  "schema_version": 2,
+  "generated_at": "2026-12-22T16:20:00+01:00",
   "repo": {
     "path": "C:/labhub/Repos/smartlab-network/open-cytomat-plus",
     "branch": "main",
-    "head_commit": "c72a94b",
-    "head_subject": "PlateHandlerPlus fix change default port",
-    "dirty_tracked_files": false,
-    "untracked_entries": 18
+    "head_commit": "20fcb8f",
+    "head_subject": "Add slot automation scripts and .agent session context bundle",
+    "remote": "https://github.com/smartlab-network/open-cytomat-plus",
+    "dirty_tracked_files": false
+  },
+  "repositories": {
+    "github": [
+      {
+        "repo": "smartlab-network/open-cytomat-plus",
+        "role": "this repo: driver + tkinter GUI + session scripts + sila2_server subproject"
+      },
+      {
+        "repo": "smartlab-network/open-cytomat",
+        "role": "base library (serial transport, plate handler, status/error parsing); branch umg"
+      },
+      {
+        "repo": "smartlab-network/sila2-cytomat",
+        "role": "reference SiLA 2 server for the base driver (features/, generated code, SilaServer main, sila2 0.12.2 venv with sila2-codegen)"
+      },
+      {
+        "repo": "Tiagomey/sila2-cytomat-plus",
+        "role": "reference SiLA 2 server for the plus driver (feature_definitions/PlateHandlerPlus.sila.xml + generated package)"
+      }
+    ],
+    "gitlab": [
+      {
+        "repo": "gitlab.com/SiLA2/sila_base",
+        "role": "official SiLA 2 base repository - FeatureDefinition.xsd schema referenced by every .sila.xml"
+      },
+      {
+        "repo": "gitlab.com/opensourcelab",
+        "role": "OpenLab group (University Greifswald) - public projects only: pythonlaborchestrator, gitlab-profile, laborchestrator, pythonlabscheduler, pythonLab"
+      }
+    ]
   },
   "upstream": {
     "name": "open-cytomat",
@@ -18,25 +48,31 @@
   },
   "environment": {
     "os": "Windows",
-    "python": "3.14.10 (conda distribution)",
+    "python": "3.14.10 (conda distribution) - only working interpreter on this machine",
     "pyserial": "3.5",
+    "sila2": "0.12.2 present ONLY inside sila2-cytomat/.venv (entry point sila2.code_generator.__main__:main = sila2-codegen); venv broken like all project venvs",
     "repo_venv": "broken - pyvenv.cfg points to a missing Windows Store Python 3.10",
-    "dependencies_pointer": "pyproject.toml (poetry): python ^3.10, pyserial ^3.5; dev: mypy, pytest"
+    "dependencies_pointer": "pyproject.toml (poetry): python ^3.10, pyserial ^3.5; dev: mypy, pytest; sila2_server/pyproject.toml: sila2 ^0.12.2, typer, cerberus, pyyaml, grpcio 1.62.1"
   },
-  "active_task": "auto_store watcher: every plate arriving on the transfer station is stored into the lowest DB-free storage slot (2-11), with slots.db (via cytomat_plus.db.DB) as booking ledger",
+  "active_task": "SiLA 2 interface: sila2_server/ subproject (feature CytomatPlateHotel, adapter over the verified telegrams, offline tests 20/20 green); generated gRPC package pending a working Python 3.10-3.13 venv",
   "open_blockers": [
+    "sila2 code generation blocked: every local venv is broken (pyvenv.cfg -> missing Windows Store Python); codegen needs a fresh Python 3.10-3.13 venv with sila2[codegen]",
     "COM port locked after force-kill of the watcher; FTDI driver does not release until the USB adapter is re-plugged or the device is restarted (no python process holds it)",
     "ch:sc barcode query cannot detect stored plates on this unit (returns 'sc -' even for occupied slots)",
     "PSS firmware has no 'storage slot occupied' error code - the software must prevent double stores",
     "C:/labhub/Import/FOC48.bat wrapper is missing; PlateHandlerPlus.run_foc then fails silently (prints 'done', no check=True)",
     "stale imports in source tree: cytomat.parameters / cytomat.convert_steps / cytomat.scripts no longer exist in open-cytomat main (moved to open-cytomat-plus)",
+    "sila2_server: SQLite Ledger over slots.db not implemented yet; Inventory observable-command iterator needs the generated base classes",
     "physical state after the earlier aborted double-store is not fully known (possible stacked plates in slot 002)"
   ],
-  "last_verified_command": "python test/auto_store.py --once --no-store  ->  startup DB state printed, no serial writes",
+  "last_verified_command": "cd sila2_server && python run_tests.py  ->  tests run: 20  failures: 0  errors: 0 (exit 0)",
   "session_verifications": [
     "slots 003/004/005 were stored successfully by auto_store.py with DB bookings",
     "device: ch:bs 00 (idle), ch:be 00 (clean) after error reset",
-    "error FF (Critical) was latched once and cleared with the maintenance telegram rs:be"
+    "error FF (Critical) was latched once and cleared with the maintenance telegram rs:be",
+    "sila2 0.12.2 codegen CLI flags read from code_generator/__main__.py: new-package <fdl...> -n <name> [-o dir] [--overwrite] [--generate-main] [--git] [--lock-controller] [--auth-features]; add-features <files> -d <pkg>",
+    "GitLab group opensourcelab public projects enumerated via API (no Cytomat driver there)",
+    "sila2_server: 20 offline unittest tests pass; dev_dryrun demonstrates store/inventory on the simulated device"
   ],
   "notes": [
     "slot layout (user-confirmed): slot 001 = camera / FOC48 station, storage slots = 002-011",

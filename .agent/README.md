@@ -7,8 +7,8 @@ another machine with the same technical context.
 | Path | Purpose |
 | --- | --- |
 | `README.md` | restore + resume instructions (this file) |
-| `state.json` | machine-readable snapshot: git state, active task, blockers |
-| `context/architecture.md` | how `open-cytomat-plus` extends `open-cytomat` |
+| `state.json` | machine-readable snapshot: git state, repositories, task, blockers |
+| `context/architecture.md` | how `open-cytomat-plus` extends `open-cytomat` + SiLA 2 layer |
 | `context/hardware-protocol.md` | Cytomat serial telegrams + observed device behavior |
 | `decisions.md` | decision log (what was tried, why, trade-offs) |
 | `handoff.md` | "resume here": next steps, files to open, commands |
@@ -17,9 +17,28 @@ another machine with the same technical context.
 Read order on a new machine: `handoff.md` → `state.json` → `decisions.md` →
 `context/*.md`.
 
+## Repositories & external references (refreshed 2026-12-22)
+GitHub (smartlab-network unless noted):
+- **open-cytomat-plus** — this repo (driver+GUI, session scripts, `sila2_server/`)
+- **open-cytomat** — base library (`umg` branch): serial transport, plate handler, status/error parsing
+- **sila2-cytomat** — reference SiLA 2 server for the base driver; contains the only local `sila2` 0.12.2 install + `sila2-codegen`
+- **Tiagomey/sila2-cytomat-plus** — reference SiLA 2 server for the plus driver (feature XML + generated package)
+
+GitLab:
+- **gitlab.com/SiLA2/sila_base** — official SiLA 2 schemas (`FeatureDefinition.xsd`)
+- **gitlab.com/opensourcelab** — OpenLab group (University Greifswald). Public projects only: pythonlaborchestrator, gitlab-profile, laborchestrator, pythonlabscheduler, pythonLab (verified via `/api/v4/groups/opensourcelab/projects`; **no Cytomat driver there**)
+
+## SiLA 2 subproject (`sila2_server/`)
+Feature `CytomatPlateHotel` (9 commands, 9 properties, 11 DefinedExecutionErrors),
+hardware adapter (`cytomat_sila/`: transport with RLock + simulator, actuator-free
+unit tests), generation workflow via `sila2-codegen new-package … -n … -o …`.
+Status: adapter + tests complete (20/20 offline); generated gRPC package pending a
+working Python 3.10–3.13 venv (all local venvs are broken). Details:
+`sila2_server/README.md`.
+
 ## Restore on a new machine
 1. Clone this repository, check out `main` @ the commit from `state.json`
-   (`c72a94b` at snapshot time).
+   (`20fcb8f` at refresh time — always take the current value from `state.json`).
 2. Clone the sibling base library `open-cytomat` (branch `umg`) next to it —
    test scripts add its `src` folder to `sys.path`.
 3. Python ≥ 3.10 with `pyserial` (verified with Python 3.14.10 + pyserial 3.5).
@@ -38,6 +57,8 @@ Read order on a new machine: `handoff.md` → `state.json` → `decisions.md` �
 python -m py_compile src/cytomat_plus/*.py test/*.py
 python test/run_foc_from_transfer.py --dry-run --resume-from-handler   :: planned steps only
 python test/stacker_view.py                                            :: DB-driven ASCII view
+cd sila2_server && python run_tests.py     :: 20 offline adapter/simulator tests (expect exit 0)
+python sila2_server/dev_dryrun.py          :: simulated store/inventory demo
 ```
 `pyproject.toml` declares `pytest`/`mypy` but `test/` holds ad-hoc hardware
 scripts, not pytest test-cases. There is no CI check script.

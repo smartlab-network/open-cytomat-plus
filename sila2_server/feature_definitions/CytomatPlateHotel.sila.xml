@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Feature xmlns="http://www.sila-standard.org"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         Category="core"
+         FeatureVersion="1.0"
+         Originator="smartlab-network"
+         SiLA2Version="1.0"
+         xsi:schemaLocation="http://www.sila-standard.org https://gitlab.com/SiLA2/sila_base/raw/master/schema/FeatureDefinition.xsd">
+  <Identifier>CytomatPlateHotel</Identifier>
+  <DisplayName>Cytomat Plate Hotel</DisplayName>
+  <Description>SiLA 2 interface for a Thermo Fisher Cytomat 2 Linear plate hotel driven by open-cytomat-plus. The camera/measurement station is slot 1 on the reference unit; storage slots are configurable (2-11 on the reference unit). Occupancy is tracked by a booking ledger because the device cannot report per-slot occupancy.</Description>
+
+  <DefinedExecutionError>
+    <Identifier>DeviceBusy</Identifier>
+    <DisplayName>Device Busy</DisplayName>
+    <Description>The plate shuttle system rejected the command because it is still busy (error 0x01).</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>InvalidDeviceState</Identifier>
+    <DisplayName>Invalid Device State</DisplayName>
+    <Description>The device is in a state that does not allow the requested operation (wrong handler position, shovel extended or occupied, error latched).</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>UnknownSlot</Identifier>
+    <DisplayName>Unknown Slot</DisplayName>
+    <Description>The requested slot number is not configured on this device (PSS error 0x05).</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>SlotOccupied</Identifier>
+    <DisplayName>Slot Occupied</DisplayName>
+    <Description>The target slot is marked as occupied in the booking ledger. The PSS itself has no slot-occupancy error and would force a second plate into the slot, so the software refuses the request instead.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>TransferStationEmpty</Identifier>
+    <DisplayName>Transfer Station Empty</DisplayName>
+    <Description>No plate is present on the transfer station (PSS error 0x31).</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>TransferStationOccupied</Identifier>
+    <DisplayName>Transfer Station Occupied</DisplayName>
+    <Description>A plate already occupies the transfer station (PSS error 0x32).</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>ShovelOccupied</Identifier>
+    <DisplayName>Shovel Occupied</DisplayName>
+    <Description>The handler shovel already carries a plate; the new operation cannot start.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>CommandRejected</Identifier>
+    <DisplayName>Command Rejected</DisplayName>
+    <Description>The device rejected the command with an error code that has no more specific mapping.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>SerialCommunicationError</Identifier>
+    <DisplayName>Serial Communication Error</DisplayName>
+    <Description>No valid CR-terminated answer was received from the device.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>ProcedureTimeout</Identifier>
+    <DisplayName>Procedure Timeout</DisplayName>
+    <Description>The device did not return to idle within the configured timeout.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>PlateNotReturned</Identifier>
+    <DisplayName>Plate Not Returned</DisplayName>
+    <Description>A plate picked from a slot could not be put back; the shovel is still occupied. Manual intervention is required.</Description>
+  </DefinedExecutionError>
+
+  <Command>
+    <Identifier>Initialize</Identifier>
+    <DisplayName>Initialize</DisplayName>
+    <Description>(Re-)initializes the plate handler (ll:in). Use after a fault or a manual door opening.</Description>
+    <Observable>No</Observable>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>ResetErrors</Identifier>
+    <DisplayName>Reset Errors</DisplayName>
+    <Description>Clears the latched error bit and error code (rs:be), e.g. after a Critical (0xFF) fault.</Description>
+    <Observable>No</Observable>
+    <Response>
+      <Identifier>ErrorCode</Identifier>
+      <DisplayName>Error Code</DisplayName>
+      <Description>Error code read (ch:be) after the reset - 0 means no error.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Response>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>StoreTransferPlateToSlot</Identifier>
+    <DisplayName>Store Transfer Plate To Slot</DisplayName>
+    <Description>Takes the plate from the transfer station and stores it into the given slot (mv:ts NNN). The slot is booked in the ledger before the move; the call fails with SlotOccupied if the slot is already booked.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>Slot</Identifier>
+      <DisplayName>Slot</DisplayName>
+      <Description>Target storage slot (1-21 on this device model).</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>PlateID</Identifier>
+      <DisplayName>Plate ID</DisplayName>
+      <Description>Plate identifier to record; replaced by the barcode read-back if the scanner can read the plate.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Response>
+      <Identifier>StoredPlateID</Identifier>
+      <DisplayName>Stored Plate ID</DisplayName>
+      <Description>Plate identifier recorded in the ledger.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Response>
+    <DefinedExecutionError>SlotOccupied</DefinedExecutionError>
+    <DefinedExecutionError>TransferStationEmpty</DefinedExecutionError>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>UnknownSlot</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>EjectSlotToTransfer</Identifier>
+    <DisplayName>Eject Slot To Transfer</DisplayName>
+    <Description>Moves the plate from the given slot to the transfer station (mv:st NNN) and frees the slot in the ledger.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>Slot</Identifier>
+      <DisplayName>Slot</DisplayName>
+      <Description>Slot to eject.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Parameter>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>UnknownSlot</DefinedExecutionError>
+    <DefinedExecutionError>TransferStationOccupied</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>MoveTransferToHandler</Identifier>
+    <DisplayName>Move Transfer To Handler</DisplayName>
+    <Description>Takes the plate from the transfer station onto the handler shovel (mv:tw).</Description>
+    <Observable>No</Observable>
+    <DefinedExecutionError>TransferStationEmpty</DefinedExecutionError>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>MoveHandlerToSlot</Identifier>
+    <DisplayName>Move Handler To Slot</DisplayName>
+    <Description>Stores the plate currently on the shovel into the given slot (mv:ws NNN).</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>Slot</Identifier>
+      <DisplayName>Slot</DisplayName>
+      <Description>Target slot.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Parameter>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>UnknownSlot</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>MoveSlotToHandler</Identifier>
+    <DisplayName>Move Slot To Handler</DisplayName>
+    <Description>Takes the plate from the given slot onto the shovel (mv:sw NNN).</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>Slot</Identifier>
+      <DisplayName>Slot</DisplayName>
+      <Description>Source slot.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Parameter>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>UnknownSlot</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>ProbeSlot</Identifier>
+    <DisplayName>Probe Slot</DisplayName>
+    <Description>Physically checks whether a slot contains a plate by picking it up and putting it straight back. Note: moves hardware and takes several seconds per slot.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>Slot</Identifier>
+      <DisplayName>Slot</DisplayName>
+      <Description>Slot to probe.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Occupied</Identifier>
+      <DisplayName>Occupied</DisplayName>
+      <Description>True if a plate was found and put back.</Description>
+      <DataType>
+        <Basic>Boolean</Basic>
+      </DataType>
+    </Response>
+    <Response>
+      <Identifier>PlateID</Identifier>
+      <DisplayName>Plate ID</DisplayName>
+      <Description>Barcode read back from the plate, empty if not readable.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Response>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>UnknownSlot</DefinedExecutionError>
+    <DefinedExecutionError>PlateNotReturned</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Command>
+    <Identifier>Inventory</Identifier>
+    <DisplayName>Inventory</DisplayName>
+    <Description>Runs ProbeSlot over a slot range and reports progress per slot. Moves hardware - expect roughly 20-40 s per slot.</Description>
+    <Observable>Yes</Observable>
+    <Parameter>
+      <Identifier>Slots</Identifier>
+      <DisplayName>Slots</DisplayName>
+      <Description>Slot range as 'START-END', e.g. '2-11'.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Report</Identifier>
+      <DisplayName>Report</DisplayName>
+      <Description>One line per slot: 'slot NNN occupied|unoccupied|unknown'.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Response>
+    <IntermediateResponse>
+      <Identifier>SlotProgress</Identifier>
+      <DisplayName>Slot Progress</DisplayName>
+      <Description>Progress after each probed slot.</Description>
+      <Parameter>
+        <Identifier>Index</Identifier>
+        <DisplayName>Index</DisplayName>
+        <Description>1-based index of the probed slot.</Description>
+        <DataType>
+          <Basic>Integer</Basic>
+        </DataType>
+      </Parameter>
+      <Parameter>
+        <Identifier>Total</Identifier>
+        <DisplayName>Total</DisplayName>
+        <Description>Number of slots in the range.</Description>
+        <DataType>
+          <Basic>Integer</Basic>
+        </DataType>
+      </Parameter>
+      <Parameter>
+        <Identifier>Slot</Identifier>
+        <DisplayName>Slot</DisplayName>
+        <Description>Slot that was probed.</Description>
+        <DataType>
+          <Basic>Integer</Basic>
+        </DataType>
+      </Parameter>
+      <Parameter>
+        <Identifier>Occupied</Identifier>
+        <DisplayName>Occupied</DisplayName>
+        <Description>Whether the slot contains a plate.</Description>
+        <DataType>
+          <Basic>Boolean</Basic>
+        </DataType>
+      </Parameter>
+    </IntermediateResponse>
+    <DefinedExecutionError>ShovelOccupied</DefinedExecutionError>
+    <DefinedExecutionError>PlateNotReturned</DefinedExecutionError>
+    <DefinedExecutionError>DeviceBusy</DefinedExecutionError>
+    <DefinedExecutionError>CommandRejected</DefinedExecutionError>
+    <DefinedExecutionError>SerialCommunicationError</DefinedExecutionError>
+    <DefinedExecutionError>ProcedureTimeout</DefinedExecutionError>
+  </Command>
+
+  <Property>
+    <Identifier>Status</Identifier>
+    <DisplayName>Status</DisplayName>
+    <Description>Raw overview status telegram (ch:bs), e.g. 'bs 00'. Bit meanings: 0x01 in process, 0x02 busy, 0x04 warning, 0x08 error, 0x10 shovel occupied, 0x20 lift door open, 0x40 device door open, 0x80 transfer station occupied.</Description>
+    <Observable>No</Observable>
+    <DataType>
+      <Basic>String</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>Busy</Identifier>
+    <DisplayName>Busy</DisplayName>
+    <Description>True while the device executes a command (overview bits 0x01/0x02).</Description>
+    <Observable>Yes</Observable>
+    <DataType>
+      <Basic>Boolean</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>ErrorState</Identifier>
+    <DisplayName>Error State</DisplayName>
+    <Description>Latched error code as decimal string from ch:be (0 = no error, 255 = Critical). Empty string if the register cannot be read.</Description>
+    <Observable>Yes</Observable>
+    <DataType>
+      <Basic>String</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>TransferStationOccupied</Identifier>
+    <DisplayName>Transfer Station Occupied</DisplayName>
+    <Description>Overview bit 0x80.</Description>
+    <Observable>Yes</Observable>
+    <DataType>
+      <Basic>Boolean</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>ShovelOccupied</Identifier>
+    <DisplayName>Shovel Occupied</DisplayName>
+    <Description>Overview bit 0x10 - true when the handler shovel carries a plate.</Description>
+    <Observable>Yes</Observable>
+    <DataType>
+      <Basic>Boolean</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>Temperature</Identifier>
+    <DisplayName>Temperature</DisplayName>
+    <Description>Actual incubator temperature in degrees Celsius (ch:it, second value).</Description>
+    <Observable>No</Observable>
+    <DataType>
+      <Basic>Real</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>TemperatureSetpoint</Identifier>
+    <DisplayName>Temperature Setpoint</DisplayName>
+    <Description>Configured temperature setpoint in degrees Celsius (ch:it, first value).</Description>
+    <Observable>No</Observable>
+    <DataType>
+      <Basic>Real</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>CO2</Identifier>
+    <DisplayName>CO2</DisplayName>
+    <Description>Actual CO2 level in percent (ch:ic, second value).</Description>
+    <Observable>No</Observable>
+    <DataType>
+      <Basic>Real</Basic>
+    </DataType>
+  </Property>
+
+  <Property>
+    <Identifier>SlotOccupancy</Identifier>
+    <DisplayName>Slot Occupancy</DisplayName>
+    <Description>Booking-ledger snapshot of the storage slots as JSON, e.g. {"2": "PLATE_A", "3": null}. This is bookkeeping, not a physical measurement - use ProbeSlot/Inventory to verify physically.</Description>
+    <Observable>Yes</Observable>
+    <DataType>
+      <Basic>String</Basic>
+    </DataType>
+  </Property>
+</Feature>
