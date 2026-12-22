@@ -1,0 +1,59 @@
+git-status-and-diff-summary
+generated: 2026-12-22 (session snapshot)
+repo: open-cytomat-plus
+
+== branch / head ==
+branch: main
+head:   c72a94b "PlateHandlerPlus fix change default port"
+recent: c768a42 Revert "cleaning up(not finished)"
+        bac4513 Merge remote-tracking branch 'origin/main'
+        036bbb2 cleaning up(not finished)
+        51c379c updated db and setup
+
+== working tree ==
+tracked-file diff (git diff --stat): EMPTY  (dirty_tracked_files = false)
+
+untracked entries (git status --short):
+  ?? .aidiff/               (local tool journal - do not commit)
+  ?? .idea/                 (IDE settings - do not commit)
+  ?? .venv/                 (broken local venv - do not commit)
+  ?? move.pid, move_err.txt, move_log.txt, move_slot2_to_transfer.py   (session leftovers)
+  ?? src/data/              (sample config data, from run_gui post_install?)
+  ?? src/local_test.py
+  ?? test/auto_store.err, test/auto_store.pid, test/auto_store.py
+  ?? test/foc_run.err, test/foc_run.pid
+  ?? test/inventory.py
+  ?? test/run_foc_from_transfer.py
+  ?? test/stacker_view.py
+  ?? test/test.py
+
+new session scripts (untracked, reviewed):
+  test/auto_store.py             watcher: store transfer-station plates into lowest
+                                 DB-free slot 2-11; slots.db via cytomat_plus.db.DB
+  test/run_foc_from_transfer.py  transfer -> camera slot 001 -> FOC48 -> storage slot
+  test/stacker_view.py           ASCII stacker view (DB or live barcode probe)
+  test/inventory.py              physical inventory via shovel sensor + put-back
+
+== upstream relation ==
+open-cytomat (sibling repo, not a git fork):
+  branch: umg
+  head:   e06132c "Merge branch 'main' into umg"
+  removals relevant to this repo: e67d88c/a314800
+    "swapped Scrips/parameters to open-cytomat-plus"
+    -> src/cytomat/{parameters.py,convert_steps.py,scripts/} deleted
+    -> open-cytomat-plus source still imports cytomat.parameters /
+       cytomat.convert_steps / cytomat.scripts => ModuleNotFoundError on fresh checkout
+
+module comparison (file names only):
+  open-cytomat/src/cytomat: barcode_scanner, climate_controller, cytomat, errors,
+    maintenance_controller, plate_handler, serial_port, shaker_controller,
+    status, swap_station, utils, __init__
+  open-cytomat-plus/src/cytomat_plus: cytomat_gui_v2, cytomat_plus, db,
+    manager_settings, plate_handler_plus, __init__
+    + manage_settings/{manager_config_file,manager_slots}, scripts/{create_db,
+      setup_cytomat_plus}, (12 py files total)
+
+== key hunks ==
+none - no tracked files were modified in this session; all work is in new
+untracked test/ scripts and the local SQLite ledger
+(%ProgramData%\Cytomat\slots.db, not in the repo).

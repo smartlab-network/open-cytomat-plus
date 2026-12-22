@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-22T15:45:00+01:00",
+  "repo": {
+    "path": "C:/labhub/Repos/smartlab-network/open-cytomat-plus",
+    "branch": "main",
+    "head_commit": "c72a94b",
+    "head_subject": "PlateHandlerPlus fix change default port",
+    "dirty_tracked_files": false,
+    "untracked_entries": 18
+  },
+  "upstream": {
+    "name": "open-cytomat",
+    "path": "C:/labhub/Repos/smartlab-network/open-cytomat",
+    "branch": "umg",
+    "head_commit": "e06132c",
+    "relation": "separate repo, extended via imports / installed package; not a git fork of this repo"
+  },
+  "environment": {
+    "os": "Windows",
+    "python": "3.14.10 (conda distribution)",
+    "pyserial": "3.5",
+    "repo_venv": "broken - pyvenv.cfg points to a missing Windows Store Python 3.10",
+    "dependencies_pointer": "pyproject.toml (poetry): python ^3.10, pyserial ^3.5; dev: mypy, pytest"
+  },
+  "active_task": "auto_store watcher: every plate arriving on the transfer station is stored into the lowest DB-free storage slot (2-11), with slots.db (via cytomat_plus.db.DB) as booking ledger",
+  "open_blockers": [
+    "COM port locked after force-kill of the watcher; FTDI driver does not release until the USB adapter is re-plugged or the device is restarted (no python process holds it)",
+    "ch:sc barcode query cannot detect stored plates on this unit (returns 'sc -' even for occupied slots)",
+    "PSS firmware has no 'storage slot occupied' error code - the software must prevent double stores",
+    "C:/labhub/Import/FOC48.bat wrapper is missing; PlateHandlerPlus.run_foc then fails silently (prints 'done', no check=True)",
+    "stale imports in source tree: cytomat.parameters / cytomat.convert_steps / cytomat.scripts no longer exist in open-cytomat main (moved to open-cytomat-plus)",
+    "physical state after the earlier aborted double-store is not fully known (possible stacked plates in slot 002)"
+  ],
+  "last_verified_command": "python test/auto_store.py --once --no-store  ->  startup DB state printed, no serial writes",
+  "session_verifications": [
+    "slots 003/004/005 were stored successfully by auto_store.py with DB bookings",
+    "device: ch:bs 00 (idle), ch:be 00 (clean) after error reset",
+    "error FF (Critical) was latched once and cleared with the maintenance telegram rs:be"
+  ],
+  "notes": [
+    "slot layout (user-confirmed): slot 001 = camera / FOC48 station, storage slots = 002-011",
+    "device answers 'er 05 UnknownSlotNumber' for 022+ (only 21 storage positions configured)",
+    "single instance only - two programs cannot share the COM port"
+  ]
+}

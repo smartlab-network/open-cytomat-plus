@@ -404,3 +404,15 @@ FodyWeavers.xsd
 /src/build/run_gui
 /venv
 /dist
+
+# local environment / tooling (session 2026-12)
+.venv/
+.idea/
+.aidiff/
+*.pid
+*.err
+
+# keep the portable session bundle's artifact files (rule above: artifacts/)
+!.agent/artifacts/
+!.agent/artifacts/**
+
